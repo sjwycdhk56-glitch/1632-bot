@@ -150,7 +150,7 @@ function drawPinkFrame(ctx, width, height, accentColor = "#d96b98") {
   drawBow(ctx, width - 44, 26, 0.9, accentColor);
 }
 
-async function drawCircularImage(ctx, url, x, y, size, borderColor = "#d96b98") {
+async function drawCircularImage(ctx, url, x, y, size, borderColor = null) {
   ctx.save();
   ctx.beginPath();
   ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
@@ -166,13 +166,171 @@ async function drawCircularImage(ctx, url, x, y, size, borderColor = "#d96b98") 
   }
   ctx.restore();
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = borderColor;
-  ctx.stroke();
-  ctx.restore();
+  if (borderColor) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = borderColor;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function getShipScore(id1, id2) {
+  const pair = [String(id1), String(id2)].sort().join(":");
+  let hash = 0;
+  for (let i = 0; i < pair.length; i++) {
+    hash = (hash * 31 + pair.charCodeAt(i)) % 100000;
+  }
+  return hash % 101;
+}
+
+function getShipComment(score) {
+  if (score >= 85) return "Ruh ikizi gibi duruyorlar! 🩷";
+  if (score >= 60) return "Çok tatlı bir uyum yakalandı!";
+  if (score >= 35) return "Fena değil, zamanla ısınırlar.";
+  return "Biraz zorlama bir ship oldu gibi...";
+}
+
+async function createShipCard(user1, user2, score) {
+  const width = 760;
+  const height = 315;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  drawPinkFrame(ctx, width, height, "#d45d8c");
+
+  roundRect(ctx, 38, 34, 210, 34, 17);
+  ctx.fillStyle = "#fbd6e6";
+  ctx.fill();
+  ctx.fillStyle = "#8f2d56";
+  ctx.font = "bold 17px sans-serif";
+  ctx.fillText("🩷 1632 SHIP", 52, 57);
+
+  await drawCircularImage(
+    ctx,
+    user1.displayAvatarURL({ extension: "png", size: 256 }),
+    66,
+    92,
+    104,
+    "#d45d8c"
+  );
+
+  await drawCircularImage(
+    ctx,
+    user2.displayAvatarURL({ extension: "png", size: 256 }),
+    width - 170,
+    92,
+    104,
+    "#d45d8c"
+  );
+
+  ctx.fillStyle = "#4a1c30";
+  ctx.font = "bold 21px sans-serif";
+  ctx.fillText(user1.username.slice(0, 14), 56, 224);
+  ctx.fillText(user2.username.slice(0, 14), width - 180, 224);
+
+  const centerX = width / 2;
+  ctx.fillStyle = "#c83e75";
+  ctx.font = "bold 46px sans-serif";
+  const pctText = `%${score}`;
+  const pctW = ctx.measureText(pctText).width;
+  ctx.fillText(pctText, centerX - pctW / 2, 134);
+
+  const barW = 240;
+  const barH = 14;
+  const barX = centerX - barW / 2;
+  const barY = 154;
+
+  roundRect(ctx, barX, barY, barW, barH, 7);
+  ctx.fillStyle = "#f9d6e5";
+  ctx.fill();
+
+  roundRect(ctx, barX, barY, Math.max(14, (barW * score) / 100), barH, 7);
+  ctx.fillStyle = "#d95b8e";
+  ctx.fill();
+
+  ctx.fillStyle = "#7c2d4e";
+  ctx.font = "19px sans-serif";
+  const comment = getShipComment(score);
+  const cmtW = ctx.measureText(comment).width;
+  ctx.fillText(comment, centerX - cmtW / 2, 202);
+
+  ctx.fillStyle = "#9b315d";
+  ctx.font = "18px sans-serif";
+  ctx.fillText("1632  •  Pink Ship", 40, height - 30);
+
+  return canvas.toBuffer("image/png");
+}
+
+async function createProfileCard(member, guild) {
+  const width = 760;
+  const height = 330;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  drawPinkFrame(ctx, width, height, "#d45d8c");
+
+  roundRect(ctx, 38, 34, 224, 34, 17);
+  ctx.fillStyle = "#fbd6e6";
+  ctx.fill();
+  ctx.fillStyle = "#8f2d56";
+  ctx.font = "bold 17px sans-serif";
+  ctx.fillText("🎀 1632 PROFİL", 52, 57);
+
+  await drawCircularImage(
+    ctx,
+    member.user.displayAvatarURL({ extension: "png", size: 256 }),
+    42,
+    88,
+    122,
+    "#d45d8c"
+  );
+
+  const displayName = member.displayName || member.user.globalName || member.user.username;
+  ctx.fillStyle = "#4a1c30";
+  ctx.font = "bold 28px sans-serif";
+  ctx.fillText(displayName.slice(0, 24), 186, 116);
+
+  ctx.fillStyle = "#9b315d";
+  ctx.font = "20px sans-serif";
+  ctx.fillText(`@${member.user.username}`, 186, 146);
+
+  const marriageData = marriages.get(member.user.id);
+  let marriageText = "Evlilik: Bekar 🎀";
+  if (marriageData) {
+    const partnerUser = await client.users.fetch(marriageData.partner).catch(() => null);
+    const partnerName = partnerUser ? partnerUser.username : "Bilinmiyor";
+    marriageText = `Evlilik: ${partnerName} ile evli 💍`;
+  }
+
+  let userTweets = 0;
+  let totalLikes = 0;
+  for (const t of tweetStore.values()) {
+    if (t.author.id === member.user.id) {
+      userTweets++;
+      totalLikes += t.likes.size;
+    }
+  }
+
+  ctx.fillStyle = "#7c2d4e";
+  ctx.font = "20px sans-serif";
+  ctx.fillText(marriageText.slice(0, 42), 186, 184);
+  ctx.fillText(`Tweet: ${userTweets}  •  Beğeni: ${totalLikes}`, 186, 216);
+
+  const joinedDate = member.joinedAt
+    ? member.joinedAt.toLocaleDateString("tr-TR")
+    : "Bilinmiyor";
+  ctx.fillStyle = "#8f2d56";
+  ctx.font = "18px sans-serif";
+  ctx.fillText(`Sunucuya Katılım: ${joinedDate}`, 186, 248);
+
+  ctx.fillStyle = "#9b315d";
+  ctx.font = "18px sans-serif";
+  ctx.fillText(`1632  •  ${guild.name}`, 40, height - 30);
+
+  return canvas.toBuffer("image/png");
 }
 
 async function createTweetPanelCard(guildName = "1632") {
@@ -315,56 +473,86 @@ async function createSpotifyCard(member, activity) {
 }
 
 async function createTweetCard(author, content, likesCount = 0, commentsCount = 0) {
-  const width = 760;
+  const width = 820;
   const height = 270;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  ctx.fillStyle = "#08090c";
+  ctx.fillStyle = "#060607";
   ctx.fillRect(0, 0, width, height);
 
-  roundRect(ctx, 12, 12, width - 24, height - 24, 24);
-  ctx.fillStyle = "#0d0f14";
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "#262c38";
-  ctx.stroke();
+  const avatarSize = 54;
+  const avatarX = 48;
+  const avatarY = 38;
+  const contentX = 122;
 
   await drawCircularImage(
     ctx,
     author.displayAvatarURL({ extension: "png", size: 256 }),
-    34,
-    34,
-    54,
-    "#38bdf8"
+    avatarX,
+    avatarY,
+    avatarSize,
+    null
   );
 
-  ctx.fillStyle = "#f9fafb";
-  ctx.font = "bold 22px sans-serif";
-  ctx.fillText(author.globalName || author.username, 102, 56);
+  ctx.fillStyle = "#f3f4f6";
+  ctx.font = "bold 23px sans-serif";
+  ctx.fillText(author.globalName || author.username, contentX, 58);
 
   ctx.fillStyle = "#71767b";
-  ctx.font = "18px sans-serif";
-  ctx.fillText(`@${author.username}`, 102, 82);
+  ctx.font = "19px sans-serif";
+  ctx.fillText(`@${author.username}`, contentX, 85);
+
+  ctx.fillStyle = "#4b5058";
+  ctx.font = "bold 22px sans-serif";
+  ctx.fillText("•••", width - 62, 52);
 
   ctx.fillStyle = "#e7e9ea";
-  ctx.font = "22px sans-serif";
-  wrapText(ctx, content, 102, 122, 610, 30, 3);
+  ctx.font = "bold 22px sans-serif";
+  wrapText(ctx, content, contentX, 134, width - contentX - 48, 30, 2);
 
-  ctx.strokeStyle = "#1d222b";
-  ctx.lineWidth = 1;
+  const statsY = 228;
+
+  ctx.strokeStyle = "#71767b";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(34, 212);
-  ctx.lineTo(width - 34, 212);
+  ctx.arc(contentX + 10, statsY - 7, 10, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#71767b";
+  ctx.font = "19px sans-serif";
+  ctx.fillText(`${commentsCount}`, contentX + 30, statsY);
+
+  const rtX = contentX + 215;
+  ctx.strokeStyle = "#71767b";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(rtX - 8, statsY - 11);
+  ctx.lineTo(rtX + 8, statsY - 11);
+  ctx.lineTo(rtX + 4, statsY - 15);
+  ctx.moveTo(rtX + 8, statsY - 11);
+  ctx.lineTo(rtX + 4, statsY - 7);
+  ctx.moveTo(rtX + 8, statsY - 3);
+  ctx.lineTo(rtX - 8, statsY - 3);
+  ctx.lineTo(rtX - 4, statsY + 1);
+  ctx.moveTo(rtX - 8, statsY - 3);
+  ctx.lineTo(rtX - 4, statsY - 7);
+  ctx.stroke();
+  ctx.fillText("0", rtX + 18, statsY);
+
+  const likeX = width - 92;
+  ctx.strokeStyle = likesCount > 0 ? "#f91880" : "#71767b";
+  ctx.fillStyle = likesCount > 0 ? "#f91880" : "transparent";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(likeX, statsY - 2);
+  ctx.bezierCurveTo(likeX - 10, statsY - 14, likeX - 18, statsY - 3, likeX, statsY + 9);
+  ctx.bezierCurveTo(likeX + 18, statsY - 3, likeX + 10, statsY - 14, likeX, statsY - 2);
+  if (likesCount > 0) ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = "#8b98a5";
-  ctx.font = "17px sans-serif";
-  ctx.fillText(`💬 ${commentsCount}   •   🩷 ${likesCount}`, 36, 242);
-
-  ctx.fillStyle = "#6e7681";
-  ctx.font = "16px sans-serif";
-  ctx.fillText("1632", width - 74, 242);
+  ctx.fillStyle = likesCount > 0 ? "#f91880" : "#71767b";
+  ctx.font = "19px sans-serif";
+  ctx.fillText(`${likesCount}`, likeX + 18, statsY);
 
   return canvas.toBuffer("image/png");
 }
@@ -478,9 +666,93 @@ client.on("messageCreate", async (message) => {
 
   const args = message.content.slice(1).trim().split(/\s+/);
   const command = args.shift()?.toLowerCase();
+  const mentions = [...message.mentions.users.values()];
   const target = message.mentions.members.first();
 
-  // TWEET PANEL KURMA (.tweetpanel)
+  // PROFILE
+  if (command === "profile") {
+    const member = target || message.member;
+    const buf = await createProfileCard(member, message.guild);
+    return message.reply({
+      files: [new AttachmentBuilder(buf, { name: "profile-1632.png" })]
+    });
+  }
+
+  // SHIP
+  if (command === "ship") {
+    let user1 = message.author;
+    let user2 = mentions[0];
+
+    if (mentions.length >= 2) {
+      user1 = mentions[0];
+      user2 = mentions[1];
+    }
+
+    if (!user2) {
+      return message.reply("🩷 Kimi ship'lemek istiyorsun? En az birini etiketle!");
+    }
+
+    const score = getShipScore(user1.id, user2.id);
+    const buf = await createShipCard(user1, user2, score);
+    return message.reply({
+      files: [new AttachmentBuilder(buf, { name: "ship-1632.png" })]
+    });
+  }
+
+  // SLAP
+  if (command === "slap") {
+    if (!target) return message.reply("👋 Kime şaplak atmak istiyorsun? Etiketle!");
+    const buf = await createGeneralCard({
+      badge: "👋 1632 SLAP",
+      title: `${message.author.username}  ⚡  ${target.user.username}`,
+      lines: ["Sert bir şaplak indi!"],
+      accentColor: "#d45d8c",
+      leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
+      rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
+      footer: "1632 • Pink Kart",
+      height: 270
+    });
+    return message.reply({
+      files: [new AttachmentBuilder(buf, { name: "slap.png" })]
+    });
+  }
+
+  // PAT
+  if (command === "pat") {
+    if (!target) return message.reply("🩷 Kimin başını okşamak istiyorsun? Etiketle!");
+    const buf = await createGeneralCard({
+      badge: "🩷 1632 PAT",
+      title: `${message.author.username}  ✦  ${target.user.username}`,
+      lines: ["Tatlıca başı okşandı!"],
+      accentColor: "#d96b98",
+      leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
+      rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
+      footer: "1632 • Pink Kart",
+      height: 270
+    });
+    return message.reply({
+      files: [new AttachmentBuilder(buf, { name: "pat.png" })]
+    });
+  }
+
+  // CUDDLE
+  if (command === "cuddle") {
+    if (!target) return message.reply("🎀 Kiminle sokulmak istiyorsun? Etiketle!");
+    const buf = await createGeneralCard({
+      badge: "🎀 1632 CUDDLE",
+      title: `${message.author.username}  ♡  ${target.user.username}`,
+      lines: ["Sıcacık bir sokulma anı!"],
+      accentColor: "#d45d8c",
+      leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
+      rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
+      footer: "1632 • Pink Kart",
+      height: 270
+    });
+    return message.reply({
+      files: [new AttachmentBuilder(buf, { name: "cuddle.png" })]
+    });
+  }
+
   if (command === "tweetpanel") {
     const targetChannel =
       await client.channels.fetch(TWEET_CHANNEL_ID).catch(() => message.channel);
@@ -498,14 +770,13 @@ client.on("messageCreate", async (message) => {
     });
   }
 
-  // HELP
   if (command === "help") {
     const buf = await createGeneralCard({
       badge: "🎀 1632 KOMUTLAR",
       title: "1632 Menü",
       lines: [
-        ".kiss @kişi • .hug @kişi • .sex @kişi • .tweet mesaj • .spo",
-        ".marry @kişi • .accept • .reject • .marriage • .divorce • .tweetpanel"
+        ".kiss • .hug • .sex • .slap • .pat • .cuddle • .ship • .profile",
+        ".tweet mesaj • .spo • .marry • .accept • .reject • .marriage • .divorce"
       ],
       accentColor: "#d45d8c",
       leftAvatar: client.user.displayAvatarURL({ extension: "png", size: 256 }),
@@ -517,7 +788,6 @@ client.on("messageCreate", async (message) => {
     });
   }
 
-  // KISS
   if (command === "kiss") {
     if (!target) return message.reply("💋 Kimi öpmek istiyorsun? Etiketle!");
     const buf = await createGeneralCard({
@@ -535,7 +805,6 @@ client.on("messageCreate", async (message) => {
     });
   }
 
-  // HUG
   if (command === "hug") {
     if (!target) return message.reply("🎀 Kime sarılmak istiyorsun? Etiketle!");
     const buf = await createGeneralCard({
@@ -553,7 +822,6 @@ client.on("messageCreate", async (message) => {
     });
   }
 
-  // SEX
   if (command === "sex") {
     if (!target) return message.reply("🩷 Kimi etiketlemek istiyorsun? Birini etiketle!");
     if (target.id === message.author.id) {
@@ -574,7 +842,6 @@ client.on("messageCreate", async (message) => {
     });
   }
 
-  // TWEET
   if (command === "tweet") {
     const content = args.join(" ").slice(0, 280);
     if (!content) return message.reply("❌ Tweet mesajını yazmalısın!");
@@ -585,7 +852,6 @@ client.on("messageCreate", async (message) => {
     await publishTweet(targetChannel, message.author, content);
   }
 
-  // SPOTIFY
   if (command === "spo") {
     const member = target || message.member;
     const activity = member.presence?.activities.find(
@@ -602,7 +868,6 @@ client.on("messageCreate", async (message) => {
     });
   }
 
-  // MARRY
   if (command === "marry") {
     if (!target) return message.reply("💍 Evlenmek istediğin kişiyi etiketle!");
     if (target.id === message.author.id) {
@@ -649,7 +914,6 @@ client.on("messageCreate", async (message) => {
     });
   }
 
-  // ACCEPT
   if (command === "accept") {
     const proposer = pending.get(message.author.id);
     if (!proposer) return message.reply("❌ Bekleyen bir teklifin yok!");
@@ -681,7 +945,6 @@ client.on("messageCreate", async (message) => {
     });
   }
 
-  // REJECT
   if (command === "reject") {
     if (!pending.has(message.author.id)) {
       return message.reply("❌ Bekleyen bir teklifin yok!");
@@ -703,7 +966,6 @@ client.on("messageCreate", async (message) => {
     });
   }
 
-  // MARRIAGE
   if (command === "marriage") {
     const data = marriages.get(message.author.id);
     if (!data) return message.reply("🎀 Henüz evli değilsin!");
@@ -725,7 +987,6 @@ client.on("messageCreate", async (message) => {
     });
   }
 
-  // DIVORCE
   if (command === "divorce") {
     const data = marriages.get(message.author.id);
     if (!data) return message.reply("🎀 Zaten evli değilsin!");
@@ -751,7 +1012,6 @@ client.on("messageCreate", async (message) => {
   }
 });
 
-// BUTTONS & MODALS
 client.on("interactionCreate", async (interaction) => {
   if (interaction.isModalSubmit()) {
     if (interaction.customId === "new_tweet_modal") {
@@ -809,7 +1069,6 @@ client.on("interactionCreate", async (interaction) => {
 
   if (!interaction.isButton()) return;
 
-  // OPEN NEW TWEET MODAL
   if (interaction.customId === "open_tweet_modal") {
     const modal = new ModalBuilder()
       .setCustomId("new_tweet_modal")
@@ -826,7 +1085,6 @@ client.on("interactionCreate", async (interaction) => {
     return interaction.showModal(modal);
   }
 
-  // TWEET LIKE
   if (interaction.customId.startsWith("tweet_like_")) {
     const tweetId = interaction.customId.replace("tweet_like_", "");
     const tweet = tweetStore.get(tweetId);
@@ -857,7 +1115,6 @@ client.on("interactionCreate", async (interaction) => {
     });
   }
 
-  // TWEET COMMENT MODAL
   if (interaction.customId.startsWith("tweet_comment_")) {
     const tweetId = interaction.customId.replace("tweet_comment_", "");
     const tweet = tweetStore.get(tweetId);
@@ -880,7 +1137,6 @@ client.on("interactionCreate", async (interaction) => {
     return interaction.showModal(modal);
   }
 
-  // TWEET VIEW COMMENTS
   if (interaction.customId.startsWith("tweet_view_")) {
     const tweetId = interaction.customId.replace("tweet_view_", "");
     const tweet = tweetStore.get(tweetId);
@@ -906,7 +1162,6 @@ client.on("interactionCreate", async (interaction) => {
     });
   }
 
-  // MARRIAGE BUTTONS
   const parts = interaction.customId.split("_");
   if (parts[0] !== "marry") return;
 
@@ -982,5 +1237,4 @@ client.on("interactionCreate", async (interaction) => {
   }
 });
 
-// BOT TOKEN
 client.login(process.env.DISCORD_TOKEN);
