@@ -1,0 +1,13 @@
+
+{
+  "name": "1632-bot",
+  "version": "1.0.0",
+  "description": "1632 Discord Bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.19.3"
+  }
+}
