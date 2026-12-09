@@ -4,6 +4,9 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
   AttachmentBuilder
 } = require("discord.js");
 const { createCanvas, loadImage } = require("@napi-rs/canvas");
@@ -21,7 +24,7 @@ const client = new Client({
 const PREFIX = ".";
 const marriages = new Map();
 const pending = new Map();
-const likes = new Map();
+const tweetStore = new Map();
 
 function formatTime(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -40,7 +43,7 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
+function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4) {
   const words = text.split(" ");
   let line = "";
   let lineCount = 0;
@@ -164,7 +167,7 @@ async function drawCircularImage(ctx, url, x, y, size, borderColor = "#d96b98") 
   ctx.save();
   ctx.beginPath();
   ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = 3;
   ctx.strokeStyle = borderColor;
   ctx.stroke();
   ctx.restore();
@@ -262,52 +265,76 @@ async function createSpotifyCard(member, activity) {
   return canvas.toBuffer("image/png");
 }
 
-async function createTweetCard(message, content) {
+async function createTweetCard(author, content, likesCount = 0, commentsCount = 0) {
   const width = 760;
-  const height = 290;
+  const height = 270;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  roundRect(ctx, 10, 10, width - 20, height - 20, 26);
-  ctx.fillStyle = "#0e141b";
+  ctx.fillStyle = "#08090c";
+  ctx.fillRect(0, 0, width, height);
+
+  roundRect(ctx, 12, 12, width - 24, height - 24, 24);
+  ctx.fillStyle = "#0d0f14";
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#1d9bf0";
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#262c38";
   ctx.stroke();
-
-  roundRect(ctx, 34, 28, 175, 34, 16);
-  ctx.fillStyle = "#132333";
-  ctx.fill();
-  ctx.fillStyle = "#1d9bf0";
-  ctx.font = "bold 17px sans-serif";
-  ctx.fillText("🐦  1632 TWEET", 48, 51);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 28px sans-serif";
-  ctx.fillText(`@${message.author.username}`.slice(0, 34), 36, 102);
-
-  ctx.fillStyle = "#d9e2ec";
-  ctx.font = "22px sans-serif";
-  wrapText(ctx, content, 36, 144, 445, 29, 2);
 
   await drawCircularImage(
     ctx,
-    message.author.displayAvatarURL({ extension: "png", size: 256 }),
-    width - 155,
-    82,
-    115,
-    "#1d9bf0"
+    author.displayAvatarURL({ extension: "png", size: 256 }),
+    34,
+    34,
+    54,
+    "#38bdf8"
   );
+
+  ctx.fillStyle = "#f9fafb";
+  ctx.font = "bold 22px sans-serif";
+  ctx.fillText(author.globalName || author.username, 102, 56);
+
+  ctx.fillStyle = "#71767b";
+  ctx.font = "18px sans-serif";
+  ctx.fillText(`@${author.username}`, 102, 82);
+
+  ctx.fillStyle = "#e7e9ea";
+  ctx.font = "22px sans-serif";
+  wrapText(ctx, content, 102, 122, 610, 30, 3);
+
+  ctx.strokeStyle = "#1d222b";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(34, 212);
+  ctx.lineTo(width - 34, 212);
+  ctx.stroke();
 
   ctx.fillStyle = "#8b98a5";
-  ctx.font = "18px sans-serif";
-  ctx.fillText(
-    `1632  •  Tweet  •  ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
-    36,
-    height - 28
-  );
+  ctx.font = "17px sans-serif";
+  ctx.fillText(`💬 ${commentsCount}   •   🩷 ${likesCount}`, 36, 242);
+
+  ctx.fillStyle = "#6e7681";
+  ctx.font = "16px sans-serif";
+  ctx.fillText("1632", width - 74, 242);
 
   return canvas.toBuffer("image/png");
+}
+
+function buildTweetButtons(tweetId, likesCount, commentsCount) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`tweet_like_${tweetId}`)
+      .setLabel(`Beğen (${likesCount})`)
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId(`tweet_comment_${tweetId}`)
+      .setLabel(`Yorum (${commentsCount})`)
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId(`tweet_view_${tweetId}`)
+      .setLabel("Yorum Gör")
+      .setStyle(ButtonStyle.Primary)
+  );
 }
 
 async function createGeneralCard({
@@ -456,20 +483,21 @@ client.on("messageCreate", async (message) => {
     const content = args.join(" ");
     if (!content) return message.reply("❌ Tweet mesajını yazmalısın!");
 
-    const buf = await createTweetCard(message, content);
-
-    const button = new ButtonBuilder()
-      .setCustomId("tweet_like")
-      .setLabel("❤️ 0")
-      .setStyle(ButtonStyle.Secondary);
-
-    const row = new ActionRowBuilder().addComponents(button);
+    const buf = await createTweetCard(message.author, content, 0, 0);
     const sent = await message.channel.send({
-      files: [new AttachmentBuilder(buf, { name: "tweet.png" })],
-      components: [row]
+      files: [new AttachmentBuilder(buf, { name: "tweet.png" })]
     });
 
-    likes.set(sent.id, new Set());
+    tweetStore.set(sent.id, {
+      author: message.author,
+      content,
+      likes: new Set(),
+      comments: []
+    });
+
+    await sent.edit({
+      components: [buildTweetButtons(sent.id, 0, 0)]
+    });
   }
 
   // SPOTIFY
@@ -638,34 +666,126 @@ client.on("messageCreate", async (message) => {
   }
 });
 
-// BUTTONS
+// BUTTONS & MODALS
 client.on("interactionCreate", async (interaction) => {
+  if (interaction.isModalSubmit()) {
+    if (interaction.customId.startsWith("tweet_comment_modal_")) {
+      const tweetId = interaction.customId.replace("tweet_comment_modal_", "");
+      const tweet = tweetStore.get(tweetId);
+      if (!tweet) {
+        return interaction.reply({ content: "Bu tweet bulunamadı.", ephemeral: true });
+      }
+
+      const commentText = interaction.fields.getTextInputValue("comment_input").trim();
+      if (!commentText) {
+        return interaction.reply({ content: "Boş yorum gönderilemez.", ephemeral: true });
+      }
+
+      tweet.comments.push({
+        user: interaction.user.username,
+        text: commentText
+      });
+
+      const updatedBuf = await createTweetCard(
+        tweet.author,
+        tweet.content,
+        tweet.likes.size,
+        tweet.comments.length
+      );
+
+      await interaction.message.edit({
+        files: [new AttachmentBuilder(updatedBuf, { name: "tweet.png" })],
+        components: [buildTweetButtons(tweetId, tweet.likes.size, tweet.comments.length)]
+      });
+
+      return interaction.reply({
+        content: "💬 Yorumun eklendi!",
+        ephemeral: true
+      });
+    }
+    return;
+  }
+
   if (!interaction.isButton()) return;
 
   // TWEET LIKE
-  if (interaction.customId === "tweet_like") {
-    const users = likes.get(interaction.message.id);
+  if (interaction.customId.startsWith("tweet_like_")) {
+    const tweetId = interaction.customId.replace("tweet_like_", "");
+    const tweet = tweetStore.get(tweetId);
 
-    if (!users) {
+    if (!tweet) {
       return interaction.reply({
-        content: "Bu tweetin beğeni bilgisi bulunamadı.",
+        content: "Bu tweetin bilgisi bulunamadı.",
         ephemeral: true
       });
     }
 
-    if (users.has(interaction.user.id)) {
-      users.delete(interaction.user.id);
+    if (tweet.likes.has(interaction.user.id)) {
+      tweet.likes.delete(interaction.user.id);
     } else {
-      users.add(interaction.user.id);
+      tweet.likes.add(interaction.user.id);
     }
 
-    const button = new ButtonBuilder()
-      .setCustomId("tweet_like")
-      .setLabel(`❤️ ${users.size}`)
-      .setStyle(ButtonStyle.Secondary);
+    const updatedBuf = await createTweetCard(
+      tweet.author,
+      tweet.content,
+      tweet.likes.size,
+      tweet.comments.length
+    );
 
-    const row = new ActionRowBuilder().addComponents(button);
-    return interaction.update({ components: [row] });
+    return interaction.update({
+      files: [new AttachmentBuilder(updatedBuf, { name: "tweet.png" })],
+      components: [buildTweetButtons(tweetId, tweet.likes.size, tweet.comments.length)]
+    });
+  }
+
+  // TWEET COMMENT MODAL
+  if (interaction.customId.startsWith("tweet_comment_")) {
+    const tweetId = interaction.customId.replace("tweet_comment_", "");
+    const tweet = tweetStore.get(tweetId);
+    if (!tweet) {
+      return interaction.reply({ content: "Bu tweet bulunamadı.", ephemeral: true });
+    }
+
+    const modal = new ModalBuilder()
+      .setCustomId(`tweet_comment_modal_${tweetId}`)
+      .setTitle("Yorum Yaz");
+
+    const input = new TextInputBuilder()
+      .setCustomId("comment_input")
+      .setLabel("Yorumun")
+      .setStyle(TextInputStyle.Short)
+      .setRequired(true)
+      .setMaxLength(180);
+
+    modal.addComponents(new ActionRowBuilder().addComponents(input));
+    return interaction.showModal(modal);
+  }
+
+  // TWEET VIEW COMMENTS
+  if (interaction.customId.startsWith("tweet_view_")) {
+    const tweetId = interaction.customId.replace("tweet_view_", "");
+    const tweet = tweetStore.get(tweetId);
+    if (!tweet) {
+      return interaction.reply({ content: "Bu tweet bulunamadı.", ephemeral: true });
+    }
+
+    if (!tweet.comments.length) {
+      return interaction.reply({
+        content: "Henüz bu tweete yorum yapılmamış.",
+        ephemeral: true
+      });
+    }
+
+    const list = tweet.comments
+      .slice(-10)
+      .map((c, i) => `${i + 1}. **${c.user}**: ${c.text}`)
+      .join("\n");
+
+    return interaction.reply({
+      content: `💬 **Yorumlar (${tweet.comments.length}):**\n${list}`,
+      ephemeral: true
+    });
   }
 
   // MARRIAGE BUTTONS
