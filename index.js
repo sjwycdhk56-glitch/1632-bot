@@ -17,12 +17,18 @@ const client = new Client({
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
     GatewayIntentBits.GuildPresences,
-    GatewayIntentBits.GuildMembers
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildVoiceStates
   ]
 });
 
 const PREFIX = ".";
 const TWEET_CHANNEL_ID = "1580240655001587923";
+
+const PAT_BG_URL =
+  "https://image.pollinations.ai/prompt/cute%20minimal%20pixel%20art%20white%20cat%20with%20small%20pink%20heart%20on%20pure%20white%20background%20clean%202d?width=760&height=300&nologo=true";
+const RIBBON_BG_URL =
+  "https://image.pollinations.ai/prompt/soft%20pastel%20pink%20background%20with%20four%20cute%20pixel%20art%20pink%20ribbons%20in%20each%20corner%20clean%202d?width=760&height=310&nologo=true";
 
 const marriages = new Map();
 const pending = new Map();
@@ -71,23 +77,7 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4) {
   }
 }
 
-function drawDarkFrame(ctx, width, height, accentColor = "#38bdf8") {
-  ctx.fillStyle = "#060607";
-  ctx.fillRect(0, 0, width, height);
-
-  roundRect(ctx, 12, 12, width - 24, height - 24, 24);
-  ctx.fillStyle = "#0d0f14";
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "#262c38";
-  ctx.stroke();
-
-  roundRect(ctx, 12, 26, 5, height - 52, 3);
-  ctx.fillStyle = accentColor;
-  ctx.fill();
-}
-
-async function drawCircularImage(ctx, url, x, y, size, borderColor = "#262c38") {
+async function drawCircularImage(ctx, url, x, y, size, borderColor = null, borderWidth = 2.5) {
   ctx.save();
   ctx.beginPath();
   ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
@@ -98,7 +88,7 @@ async function drawCircularImage(ctx, url, x, y, size, borderColor = "#262c38") 
     const img = await loadImage(url);
     ctx.drawImage(img, x, y, size, size);
   } catch {
-    ctx.fillStyle = "#161922";
+    ctx.fillStyle = "#1c1f24";
     ctx.fillRect(x, y, size, size);
   }
   ctx.restore();
@@ -107,11 +97,52 @@ async function drawCircularImage(ctx, url, x, y, size, borderColor = "#262c38") 
     ctx.save();
     ctx.beginPath();
     ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
-    ctx.lineWidth = 2;
+    ctx.lineWidth = borderWidth;
     ctx.strokeStyle = borderColor;
     ctx.stroke();
     ctx.restore();
   }
+}
+
+async function drawRibbonBackground(ctx, width, height, overlayAlpha = 0.72) {
+  try {
+    const bgImg = await loadImage(RIBBON_BG_URL);
+    ctx.drawImage(bgImg, 0, 0, width, height);
+  } catch {
+    ctx.fillStyle = "#f9d8e5";
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  roundRect(ctx, 22, 22, width - 44, height - 44, 22);
+  ctx.fillStyle = `rgba(255, 245, 250, ${overlayAlpha})`;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(214, 93, 140, 0.55)";
+  ctx.stroke();
+}
+
+async function drawPatBackground(ctx, width, height) {
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+
+  try {
+    const patImg = await loadImage(PAT_BG_URL);
+    ctx.drawImage(patImg, 0, 0, width, height);
+  } catch {
+    // Fallback beyaz zeminde sevimli kedi çizimi
+    ctx.fillStyle = "#f8b4cb";
+    ctx.beginPath();
+    ctx.arc(width * 0.52, 68, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Üst/orta metinlerin okunabilmesi için hafif yumuşak beyaz katman
+  roundRect(ctx, 16, 16, width - 32, height - 32, 22);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(244, 143, 177, 0.45)";
+  ctx.stroke();
 }
 
 function getShipScore(id1, id2) {
@@ -125,120 +156,154 @@ function getShipScore(id1, id2) {
 
 function getShipComment(score) {
   if (score >= 85) return "Ruh ikizi gibi duruyorlar!";
-  if (score >= 60) return "İyi uyum yakalandı.";
+  if (score >= 60) return "Tatlı bir uyum yakalandı!";
   if (score >= 35) return "Fena değil, zamanla ısınırlar.";
   return "Biraz zorlama bir ship oldu gibi...";
 }
 
-async function createShipCard(user1, user2, score) {
+async function createPatCard(author, targetUser) {
   const width = 760;
-  const height = 315;
+  const height = 300;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  drawDarkFrame(ctx, width, height, "#f91880");
+  await drawPatBackground(ctx, width, height);
 
-  roundRect(ctx, 38, 32, 165, 32, 16);
-  ctx.fillStyle = "#141821";
-  ctx.fill();
-  ctx.strokeStyle = "#262c38";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.fillStyle = "#e7e9ea";
-  ctx.font = "bold 16px sans-serif";
-  ctx.fillText("1632  •  SHIP", 54, 54);
+  await drawCircularImage(
+    ctx,
+    author.displayAvatarURL({ extension: "png", size: 256 }),
+    44,
+    46,
+    96,
+    "#f48fb1",
+    3
+  );
+
+  if (targetUser) {
+    await drawCircularImage(
+      ctx,
+      targetUser.displayAvatarURL({ extension: "png", size: 256 }),
+      width - 140,
+      46,
+      96,
+      "#f48fb1",
+      3
+    );
+  }
+
+  ctx.fillStyle = "#3a1c2a";
+  ctx.font = "bold 27px sans-serif";
+  const label = targetUser
+    ? `${author.username}  •  ${targetUser.username}`
+    : `${author.username}`;
+  ctx.fillText(label.slice(0, 32), 162, 82);
+
+  ctx.fillStyle = "#7a2c4d";
+  ctx.font = "bold 22px sans-serif";
+  const actionLine = targetUser
+    ? `${author.username}, ${targetUser.username} patladı!`
+    : `${author.username} patladı!`;
+  ctx.fillText(actionLine.slice(0, 44), 162, 118);
+
+  ctx.fillStyle = "#8c4a66";
+  ctx.font = "16px sans-serif";
+  ctx.fillText("1632", 34, height - 24);
+
+  return canvas.toBuffer("image/png");
+}
+
+async function createShipCard(user1, user2, score) {
+  const width = 760;
+  const height = 310;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  await drawRibbonBackground(ctx, width, height, 0.78);
 
   await drawCircularImage(
     ctx,
     user1.displayAvatarURL({ extension: "png", size: 256 }),
-    66,
-    92,
-    104,
-    "#262c38"
+    56,
+    78,
+    102,
+    "#d45d8c",
+    3
   );
 
   await drawCircularImage(
     ctx,
     user2.displayAvatarURL({ extension: "png", size: 256 }),
-    width - 170,
-    92,
-    104,
-    "#262c38"
+    width - 158,
+    78,
+    102,
+    "#d45d8c",
+    3
   );
 
-  ctx.fillStyle = "#f3f4f6";
-  ctx.font = "bold 21px sans-serif";
-  ctx.fillText(user1.username.slice(0, 14), 56, 224);
-  ctx.fillText(user2.username.slice(0, 14), width - 180, 224);
+  ctx.fillStyle = "#4a1c30";
+  ctx.font = "bold 20px sans-serif";
+  ctx.fillText(user1.username.slice(0, 14), 48, 208);
+  ctx.fillText(user2.username.slice(0, 14), width - 172, 208);
 
   const centerX = width / 2;
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#c83e75";
   ctx.font = "bold 46px sans-serif";
   const pctText = `%${score}`;
   const pctW = ctx.measureText(pctText).width;
-  ctx.fillText(pctText, centerX - pctW / 2, 134);
+  ctx.fillText(pctText, centerX - pctW / 2, 124);
 
   const barW = 240;
-  const barH = 12;
+  const barH = 14;
   const barX = centerX - barW / 2;
-  const barY = 154;
+  const barY = 144;
 
-  roundRect(ctx, barX, barY, barW, barH, 6);
-  ctx.fillStyle = "#1c2029";
+  roundRect(ctx, barX, barY, barW, barH, 7);
+  ctx.fillStyle = "rgba(212, 93, 140, 0.22)";
   ctx.fill();
 
-  roundRect(ctx, barX, barY, Math.max(12, (barW * score) / 100), barH, 6);
-  ctx.fillStyle = "#f91880";
+  roundRect(ctx, barX, barY, Math.max(14, (barW * score) / 100), barH, 7);
+  ctx.fillStyle = "#d95b8e";
   ctx.fill();
 
-  ctx.fillStyle = "#9ca3af";
+  ctx.fillStyle = "#7c2d4e";
   ctx.font = "19px sans-serif";
   const comment = getShipComment(score);
   const cmtW = ctx.measureText(comment).width;
-  ctx.fillText(comment, centerX - cmtW / 2, 202);
+  ctx.fillText(comment, centerX - cmtW / 2, 190);
 
-  ctx.fillStyle = "#71767b";
+  ctx.fillStyle = "#9b315d";
   ctx.font = "17px sans-serif";
-  ctx.fillText("1632", 40, height - 28);
+  ctx.fillText("1632", 38, height - 32);
 
   return canvas.toBuffer("image/png");
 }
 
 async function createProfileCard(member, guild) {
   const width = 760;
-  const height = 330;
+  const height = 310;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  drawDarkFrame(ctx, width, height, "#38bdf8");
-
-  roundRect(ctx, 38, 32, 175, 32, 16);
-  ctx.fillStyle = "#141821";
-  ctx.fill();
-  ctx.strokeStyle = "#262c38";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.fillStyle = "#e7e9ea";
-  ctx.font = "bold 16px sans-serif";
-  ctx.fillText("1632  •  PROFİL", 54, 54);
+  await drawRibbonBackground(ctx, width, height, 0.82);
 
   await drawCircularImage(
     ctx,
     member.user.displayAvatarURL({ extension: "png", size: 256 }),
-    42,
-    88,
-    122,
-    "#262c38"
+    44,
+    72,
+    118,
+    "#d45d8c",
+    3
   );
 
   const displayName = member.displayName || member.user.globalName || member.user.username;
-  ctx.fillStyle = "#f3f4f6";
+  ctx.fillStyle = "#4a1c30";
   ctx.font = "bold 28px sans-serif";
-  ctx.fillText(displayName.slice(0, 24), 186, 116);
+  ctx.fillText(displayName.slice(0, 24), 184, 102);
 
-  ctx.fillStyle = "#71767b";
+  ctx.fillStyle = "#9b315d";
   ctx.font = "20px sans-serif";
-  ctx.fillText(`@${member.user.username}`, 186, 146);
+  ctx.fillText(`@${member.user.username}`, 184, 132);
 
   const marriageData = marriages.get(member.user.id);
   let marriageText = "Evlilik: Bekar";
@@ -257,21 +322,306 @@ async function createProfileCard(member, guild) {
     }
   }
 
-  ctx.fillStyle = "#d1d5db";
+  ctx.fillStyle = "#7c2d4e";
   ctx.font = "20px sans-serif";
-  ctx.fillText(marriageText.slice(0, 42), 186, 184);
-  ctx.fillText(`Tweet: ${userTweets}  •  Beğeni: ${totalLikes}`, 186, 216);
+  ctx.fillText(marriageText.slice(0, 42), 184, 170);
+  ctx.fillText(`Tweet: ${userTweets}  •  Beğeni: ${totalLikes}`, 184, 202);
 
   const joinedDate = member.joinedAt
     ? member.joinedAt.toLocaleDateString("tr-TR")
     : "Bilinmiyor";
-  ctx.fillStyle = "#8b98a5";
+  ctx.fillStyle = "#8f2d56";
   ctx.font = "18px sans-serif";
-  ctx.fillText(`Sunucuya Katılım: ${joinedDate}`, 186, 248);
+  ctx.fillText(`Katılım: ${joinedDate}`, 184, 234);
 
-  ctx.fillStyle = "#71767b";
+  ctx.fillStyle = "#9b315d";
   ctx.font = "17px sans-serif";
-  ctx.fillText(`1632  •  ${guild.name}`, 40, height - 28);
+  ctx.fillText(`1632  •  ${guild.name}`, 38, height - 32);
+
+  return canvas.toBuffer("image/png");
+}
+
+async function createGeneralCard({
+  title,
+  lines = [],
+  leftAvatar = null,
+  rightAvatar = null,
+  footer = "1632",
+  height = 310
+}) {
+  const width = 760;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  await drawRibbonBackground(ctx, width, height, 0.8);
+
+  const hasAvatars = Boolean(leftAvatar || rightAvatar);
+  const textMaxWidth = hasAvatars ? 420 : 655;
+
+  ctx.fillStyle = "#4a1c30";
+  ctx.font = "bold 28px sans-serif";
+  ctx.fillText(title.slice(0, 32), 42, 92);
+
+  ctx.fillStyle = "#7c2d4e";
+  ctx.font = "22px sans-serif";
+  let currentY = 136;
+  for (const line of lines) {
+    wrapText(ctx, line, 42, currentY, textMaxWidth, 30, 2);
+    currentY += 36;
+  }
+
+  if (leftAvatar && rightAvatar) {
+    await drawCircularImage(ctx, leftAvatar, width - 224, 76, 102, "#d45d8c", 2.5);
+    await drawCircularImage(ctx, rightAvatar, width - 134, 76, 102, "#d45d8c", 2.5);
+  } else if (leftAvatar) {
+    await drawCircularImage(ctx, leftAvatar, width - 156, 76, 108, "#d45d8c", 2.5);
+  }
+
+  ctx.fillStyle = "#9b315d";
+  ctx.font = "17px sans-serif";
+  ctx.fillText(footer, 38, height - 32);
+
+  return canvas.toBuffer("image/png");
+}
+
+async function createSpotifyCard(member, activity) {
+  const width = 880;
+  const height = 390;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  const RED = "#ef4444";
+  const RED_SOFT = "rgba(239, 68, 68, 0.25)";
+
+  // Koyu zemin + kırağ (frosted/frosty) dış kenar çizgileri
+  const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+  bgGrad.addColorStop(0, "#191c22");
+  bgGrad.addColorStop(0.5, "#101216");
+  bgGrad.addColorStop(1, "#090a0d");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Kırağ / buzlu kristalimsi kenar çerçevesi
+  roundRect(ctx, 8, 8, width - 16, height - 16, 30);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(226, 241, 255, 0.42)";
+  ctx.stroke();
+
+  roundRect(ctx, 13, 13, width - 26, height - 26, 26);
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+  ctx.stroke();
+
+  // Kırağ kenar tanecikleri / buz çizgileri
+  ctx.save();
+  ctx.strokeStyle = "rgba(219, 238, 255, 0.35)";
+  ctx.lineWidth = 1.2;
+  for (let i = 36; i < width - 36; i += 44) {
+    ctx.beginPath();
+    ctx.moveTo(i, 8);
+    ctx.lineTo(i - 6, 15);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(i, height - 8);
+    ctx.lineTo(i + 6, height - 15);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const coverUrl =
+    activity.assets?.largeImageURL({ extension: "png", size: 512 }) ||
+    member.user.displayAvatarURL({ extension: "png", size: 512 });
+
+  // Vinil plak detayı (kapağın sağ arkasında)
+  const vinylCx = 278;
+  const vinylCy = 186;
+  const vinylR = 116;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(vinylCx, vinylCy, vinylR, 0, Math.PI * 2);
+  ctx.fillStyle = "#16181d";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.stroke();
+
+  for (let r = 48; r <= 102; r += 13) {
+    ctx.beginPath();
+    ctx.arc(vinylCx, vinylCy, r, 0, Math.PI * 2);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  ctx.arc(vinylCx, vinylCy, 42, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = RED;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(vinylCx, vinylCy, 38, 0, Math.PI * 2);
+  ctx.clip();
+  try {
+    const vImg = await loadImage(coverUrl);
+    ctx.drawImage(vImg, vinylCx - 38, vinylCy - 38, 76, 76);
+  } catch {
+    ctx.fillStyle = "#262930";
+    ctx.fillRect(vinylCx - 38, vinylCy - 38, 76, 76);
+  }
+  ctx.restore();
+
+  // Sol kare albüm kapağı
+  const coverX = 34;
+  const coverY = 42;
+  const coverSize = 276;
+
+  ctx.save();
+  roundRect(ctx, coverX, coverY, coverSize, coverSize, 26);
+  ctx.clip();
+  try {
+    const cImg = await loadImage(coverUrl);
+    ctx.drawImage(cImg, coverX, coverY, coverSize, coverSize);
+  } catch {
+    ctx.fillStyle = "#1f232b";
+    ctx.fillRect(coverX, coverY, coverSize, coverSize);
+  }
+  ctx.restore();
+
+  roundRect(ctx, coverX, coverY, coverSize, coverSize, 26);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+  ctx.stroke();
+
+  // Sağ üst: kırmızı nokta + ŞU AN ÇALIYOR
+  const infoX = 416;
+  ctx.fillStyle = RED;
+  ctx.beginPath();
+  ctx.arc(infoX + 12, 62, 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#f3f4f6";
+  ctx.font = "bold 21px sans-serif";
+  ctx.fillText("ŞU AN ÇALIYOR", infoX + 36, 70);
+
+  // Sağ üst köşe kırmızı 4 nokta
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = RED;
+    ctx.beginPath();
+    ctx.arc(width - 96 + i * 16, 62, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // "<kullanıcı> dinliyor" (kırmızı)
+  ctx.fillStyle = RED;
+  ctx.font = "bold 23px sans-serif";
+  ctx.fillText(`${member.user.username} dinliyor`, infoX, 114);
+
+  // Şarkı adı ve sanatçı
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 40px sans-serif";
+  ctx.fillText((activity.details || "Bilinmiyor").slice(0, 22), infoX, 162);
+
+  ctx.fillStyle = "#b8bec8";
+  ctx.font = "28px sans-serif";
+  ctx.fillText((activity.state || "Bilinmiyor").slice(0, 26), infoX, 202);
+
+  // İlerleme çubuğu + süreler
+  const start = activity.timestamps?.start ? new Date(activity.timestamps.start).getTime() : Date.now();
+  const end = activity.timestamps?.end ? new Date(activity.timestamps.end).getTime() : start + 180000;
+  const now = Date.now();
+  const duration = Math.max(1000, end - start);
+  const elapsed = Math.min(Math.max(0, now - start), duration);
+  const progress = elapsed / duration;
+
+  const barX = infoX;
+  const barY = 248;
+  const barW = width - infoX - 38;
+  const barH = 6;
+
+  roundRect(ctx, barX, barY, barW, barH, 3);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
+  ctx.fill();
+
+  const knobX = barX + Math.max(6, Math.min(barW, barW * progress));
+  roundRect(ctx, barX, barY, Math.max(6, knobX - barX), barH, 3);
+  ctx.fillStyle = RED;
+  ctx.fill();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(knobX, barY + barH / 2, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#d1d5db";
+  ctx.font = "19px sans-serif";
+  ctx.fillText(formatTime(elapsed), barX, 282);
+  ctx.fillText(formatTime(duration), barX + barW - 44, 282);
+
+  // Alt medya kontrol ikonları (kırmızı/beyaz vurgu)
+  const ctrlY = 326;
+  const ctrlCenter = infoX + barW / 2;
+
+  // Shuffle (sol)
+  ctx.strokeStyle = "#b8bec8";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(ctrlCenter - 122, ctrlY - 7);
+  ctx.lineTo(ctrlCenter - 112, ctrlY - 7);
+  ctx.lineTo(ctrlCenter - 98, ctrlY + 7);
+  ctx.lineTo(ctrlCenter - 88, ctrlY + 7);
+  ctx.moveTo(ctrlCenter - 122, ctrlY + 7);
+  ctx.lineTo(ctrlCenter - 112, ctrlY + 7);
+  ctx.lineTo(ctrlCenter - 98, ctrlY - 7);
+  ctx.lineTo(ctrlCenter - 88, ctrlY - 7);
+  ctx.stroke();
+
+  // Prev
+  ctx.fillStyle = "#e5e7eb";
+  ctx.beginPath();
+  ctx.moveTo(ctrlCenter - 46, ctrlY);
+  ctx.lineTo(ctrlCenter - 32, ctrlY - 9);
+  ctx.lineTo(ctrlCenter - 32, ctrlY + 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(ctrlCenter - 51, ctrlY - 9, 3, 18);
+
+  // Play daire (kırmızı)
+  ctx.fillStyle = RED_SOFT;
+  ctx.beginPath();
+  ctx.arc(ctrlCenter + 6, ctrlY, 27, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = RED;
+  ctx.beginPath();
+  ctx.arc(ctrlCenter + 6, ctrlY, 23, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(ctrlCenter + 1, ctrlY - 10);
+  ctx.lineTo(ctrlCenter + 16, ctrlY);
+  ctx.lineTo(ctrlCenter + 1, ctrlY + 10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Next
+  ctx.fillStyle = "#e5e7eb";
+  ctx.beginPath();
+  ctx.moveTo(ctrlCenter + 58, ctrlY);
+  ctx.lineTo(ctrlCenter + 44, ctrlY - 9);
+  ctx.lineTo(ctrlCenter + 44, ctrlY + 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(ctrlCenter + 61, ctrlY - 9, 3, 18);
+
+  // Repeat pill (kırmızı kenarlık)
+  roundRect(ctx, ctrlCenter + 96, ctrlY - 8, 28, 16, 8);
+  ctx.strokeStyle = RED;
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
 
   return canvas.toBuffer("image/png");
 }
@@ -319,98 +669,6 @@ async function createTweetPanelCard(guildName = "1632") {
   ctx.fillStyle = "#1d9bf0";
   ctx.font = "bold 46px sans-serif";
   ctx.fillText("🕊", width - 108, 86);
-
-  return canvas.toBuffer("image/png");
-}
-
-async function createSpotifyCard(member, activity) {
-  const width = 760;
-  const height = 350;
-  const canvas = createCanvas(width, height);
-  const ctx = canvas.getContext("2d");
-
-  roundRect(ctx, 10, 10, width - 20, height - 20, 28);
-  ctx.fillStyle = "#0a0c0b";
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#1b2420";
-  ctx.stroke();
-
-  ctx.fillStyle = "#1db954";
-  ctx.font = "bold 24px sans-serif";
-  ctx.fillText("♫  1632 Spotify", 38, 58);
-
-  roundRect(ctx, width - 195, 32, 155, 36, 18);
-  ctx.fillStyle = "#092614";
-  ctx.fill();
-  ctx.strokeStyle = "#1db954";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.fillStyle = "#22d366";
-  ctx.font = "bold 17px sans-serif";
-  ctx.fillText("Şimdi çalıyor", width - 175, 56);
-
-  const coverUrl =
-    activity.assets?.largeImageURL({ extension: "png", size: 512 }) ||
-    member.user.displayAvatarURL({ extension: "png", size: 512 });
-
-  const coverX = 38;
-  const coverY = 86;
-  const coverSize = 155;
-
-  ctx.save();
-  roundRect(ctx, coverX, coverY, coverSize, coverSize, 18);
-  ctx.clip();
-  try {
-    const img = await loadImage(coverUrl);
-    ctx.drawImage(img, coverX, coverY, coverSize, coverSize);
-  } catch {
-    ctx.fillStyle = "#181d1b";
-    ctx.fillRect(coverX, coverY, coverSize, coverSize);
-  }
-  ctx.restore();
-
-  const textX = 218;
-  ctx.fillStyle = "#f4f6f5";
-  ctx.font = "bold 30px sans-serif";
-  ctx.fillText((activity.details || "Bilinmiyor").slice(0, 28), textX, 126);
-
-  ctx.fillStyle = "#c7cfcc";
-  ctx.font = "23px sans-serif";
-  ctx.fillText((activity.state || "Bilinmiyor").slice(0, 32), textX, 166);
-
-  ctx.fillStyle = "#8f9b96";
-  ctx.font = "21px sans-serif";
-  ctx.fillText((activity.assets?.largeText || "Albüm").slice(0, 34), textX, 204);
-
-  const start = activity.timestamps?.start ? new Date(activity.timestamps.start).getTime() : Date.now();
-  const end = activity.timestamps?.end ? new Date(activity.timestamps.end).getTime() : start + 180000;
-  const now = Date.now();
-  const duration = Math.max(1000, end - start);
-  const elapsed = Math.min(Math.max(0, now - start), duration);
-  const progress = elapsed / duration;
-
-  const barX = 38;
-  const barY = 256;
-  const barW = width - 76;
-  const barH = 7;
-
-  roundRect(ctx, barX, barY, barW, barH, 4);
-  ctx.fillStyle = "#222926";
-  ctx.fill();
-
-  roundRect(ctx, barX, barY, Math.max(10, barW * progress), barH, 4);
-  ctx.fillStyle = "#e5e7eb";
-  ctx.fill();
-
-  ctx.fillStyle = "#9ca3af";
-  ctx.font = "18px sans-serif";
-  ctx.fillText(formatTime(elapsed), barX, 288);
-  ctx.fillText(formatTime(duration), barX + barW - 45, 288);
-
-  ctx.fillStyle = "#9ca3af";
-  ctx.font = "20px sans-serif";
-  ctx.fillText(`Spotify  •  ${member.user.username}`, width / 2 - 90, 322);
 
   return canvas.toBuffer("image/png");
 }
@@ -535,61 +793,6 @@ async function publishTweet(channel, author, content) {
   });
 }
 
-async function createGeneralCard({
-  badge,
-  title,
-  lines = [],
-  accentColor = "#38bdf8",
-  leftAvatar = null,
-  rightAvatar = null,
-  footer = "1632",
-  height = 290
-}) {
-  const width = 760;
-  const canvas = createCanvas(width, height);
-  const ctx = canvas.getContext("2d");
-
-  drawDarkFrame(ctx, width, height, accentColor);
-
-  roundRect(ctx, 38, 32, 185, 32, 16);
-  ctx.fillStyle = "#141821";
-  ctx.fill();
-  ctx.strokeStyle = "#262c38";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.fillStyle = "#e7e9ea";
-  ctx.font = "bold 16px sans-serif";
-  ctx.fillText(badge, 52, 54);
-
-  const hasAvatars = Boolean(leftAvatar || rightAvatar);
-  const textMaxWidth = hasAvatars ? 430 : 675;
-
-  ctx.fillStyle = "#f3f4f6";
-  ctx.font = "bold 27px sans-serif";
-  ctx.fillText(title.slice(0, 34), 40, 102);
-
-  ctx.fillStyle = "#d1d5db";
-  ctx.font = "21px sans-serif";
-  let currentY = 142;
-  for (const line of lines) {
-    wrapText(ctx, line, 40, currentY, textMaxWidth, 28, 2);
-    currentY += 34;
-  }
-
-  if (leftAvatar && rightAvatar) {
-    await drawCircularImage(ctx, leftAvatar, width - 226, 82, 104, "#262c38");
-    await drawCircularImage(ctx, rightAvatar, width - 132, 82, 104, "#262c38");
-  } else if (leftAvatar) {
-    await drawCircularImage(ctx, leftAvatar, width - 160, 82, 110, "#262c38");
-  }
-
-  ctx.fillStyle = "#71767b";
-  ctx.font = "17px sans-serif";
-  ctx.fillText(footer, 40, height - 28);
-
-  return canvas.toBuffer("image/png");
-}
-
 client.once("ready", () => {
   console.log(`${client.user.tag} aktif!`);
   client.user.setActivity(".help");
@@ -615,6 +818,39 @@ client.on("messageCreate", async (message) => {
   const mentions = [...message.mentions.users.values()];
   const target = message.mentions.members.first();
 
+  // MİYAVLA
+  if (command === "miyavla") {
+    const targetUser = mentions[0] || null;
+    const buf = await createGeneralCard({
+      title: targetUser
+        ? `${message.author.username}  •  ${targetUser.username}`
+        : `${message.author.username}`,
+      lines: [
+        targetUser
+          ? `${targetUser.username}'ya miyavladı!`
+          : `${message.author.username} miyavladı!`
+      ],
+      leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
+      rightAvatar: targetUser
+        ? targetUser.displayAvatarURL({ extension: "png", size: 256 })
+        : null,
+      footer: "1632",
+      height: 290
+    });
+    return message.reply({
+      files: [new AttachmentBuilder(buf, { name: "miyavla.png" })]
+    });
+  }
+
+  // PAT (özel kedi-kalp arka planı)
+  if (command === "pat") {
+    const buf = await createPatCard(message.author, target?.user || null);
+    return message.reply({
+      files: [new AttachmentBuilder(buf, { name: "pat.png" })]
+    });
+  }
+
+  // PROFILE
   if (command === "profile") {
     const member = target || message.member;
     const buf = await createProfileCard(member, message.guild);
@@ -623,6 +859,7 @@ client.on("messageCreate", async (message) => {
     });
   }
 
+  // SHIP
   if (command === "ship") {
     let user1 = message.author;
     let user2 = mentions[0];
@@ -643,51 +880,32 @@ client.on("messageCreate", async (message) => {
     });
   }
 
+  // SLAP
   if (command === "slap") {
     if (!target) return message.reply("Kime şaplak atmak istiyorsun? Etiketle!");
     const buf = await createGeneralCard({
-      badge: "1632  •  SLAP",
       title: `${message.author.username}  •  ${target.user.username}`,
       lines: ["Sert bir şaplak indi!"],
-      accentColor: "#38bdf8",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632",
-      height: 270
+      height: 290
     });
     return message.reply({
       files: [new AttachmentBuilder(buf, { name: "slap.png" })]
     });
   }
 
-  if (command === "pat") {
-    if (!target) return message.reply("Kimin başını okşamak istiyorsun? Etiketle!");
-    const buf = await createGeneralCard({
-      badge: "1632  •  PAT",
-      title: `${message.author.username}  •  ${target.user.username}`,
-      lines: ["Başını okşadı."],
-      accentColor: "#38bdf8",
-      leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
-      rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632",
-      height: 270
-    });
-    return message.reply({
-      files: [new AttachmentBuilder(buf, { name: "pat.png" })]
-    });
-  }
-
+  // CUDDLE
   if (command === "cuddle") {
     if (!target) return message.reply("Kiminle sokulmak istiyorsun? Etiketle!");
     const buf = await createGeneralCard({
-      badge: "1632  •  CUDDLE",
       title: `${message.author.username}  •  ${target.user.username}`,
       lines: ["Yanına sokuldu."],
-      accentColor: "#38bdf8",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632",
-      height: 270
+      height: 290
     });
     return message.reply({
       files: [new AttachmentBuilder(buf, { name: "cuddle.png" })]
@@ -713,16 +931,14 @@ client.on("messageCreate", async (message) => {
 
   if (command === "help") {
     const buf = await createGeneralCard({
-      badge: "1632  •  KOMUTLAR",
       title: "1632 Menü",
       lines: [
-        ".kiss • .hug • .sex • .slap • .pat • .cuddle • .ship • .profile",
-        ".tweet mesaj • .spo • .marry • .accept • .reject • .marriage • .divorce"
+        ".kiss • .hug • .sex • .slap • .pat • .cuddle • .miyavla",
+        ".ship • .profile • .tweet • .spo • .marry • .accept • .reject • .marriage • .divorce"
       ],
-      accentColor: "#38bdf8",
       leftAvatar: client.user.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632",
-      height: 290
+      height: 300
     });
     return message.reply({
       files: [new AttachmentBuilder(buf, { name: "help.png" })]
@@ -732,14 +948,12 @@ client.on("messageCreate", async (message) => {
   if (command === "kiss") {
     if (!target) return message.reply("Kimi öpmek istiyorsun? Etiketle!");
     const buf = await createGeneralCard({
-      badge: "1632  •  KISS",
       title: `${message.author.username}  •  ${target.user.username}`,
       lines: ["Öpücük gönderildi."],
-      accentColor: "#f91880",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632",
-      height: 270
+      height: 290
     });
     return message.reply({
       files: [new AttachmentBuilder(buf, { name: "kiss.png" })]
@@ -749,14 +963,12 @@ client.on("messageCreate", async (message) => {
   if (command === "hug") {
     if (!target) return message.reply("Kime sarılmak istiyorsun? Etiketle!");
     const buf = await createGeneralCard({
-      badge: "1632  •  HUG",
       title: `${message.author.username}  •  ${target.user.username}`,
       lines: ["Sıkıca sarıldı."],
-      accentColor: "#38bdf8",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632",
-      height: 270
+      height: 290
     });
     return message.reply({
       files: [new AttachmentBuilder(buf, { name: "hug.png" })]
@@ -769,14 +981,12 @@ client.on("messageCreate", async (message) => {
       return message.reply("Kendini etiketleyemezsin!");
     }
     const buf = await createGeneralCard({
-      badge: "1632  •  +18",
       title: `${message.author.username}  •  ${target.user.username}`,
       lines: ["Serdar Yavaş!"],
-      accentColor: "#f91880",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632",
-      height: 270
+      height: 290
     });
     return message.reply({
       files: [new AttachmentBuilder(buf, { name: "sex.png" })]
@@ -825,17 +1035,15 @@ client.on("messageCreate", async (message) => {
     pending.set(target.id, message.author.id);
 
     const buf = await createGeneralCard({
-      badge: "1632  •  TEKLİF",
       title: "Evlilik Teklifi",
       lines: [
         `${message.author.username} -> ${target.user.username}`,
         "Teklifi kabul ediyor musun?"
       ],
-      accentColor: "#f91880",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632 • Evlilik Sistemi",
-      height: 280
+      height: 300
     });
 
     const row = new ActionRowBuilder().addComponents(
@@ -871,14 +1079,12 @@ client.on("messageCreate", async (message) => {
 
     const partnerUser = await client.users.fetch(proposer);
     const buf = await createGeneralCard({
-      badge: "1632  •  EVLENDİ",
       title: `${message.author.username}  •  ${partnerUser.username}`,
       lines: ["Tebrikler, artık evlisiniz."],
-      accentColor: "#38bdf8",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partnerUser.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632 • Evlilik Sistemi",
-      height: 270
+      height: 290
     });
 
     return message.reply({
@@ -893,13 +1099,11 @@ client.on("messageCreate", async (message) => {
 
     pending.delete(message.author.id);
     const buf = await createGeneralCard({
-      badge: "1632  •  RED",
       title: "Teklif Reddedildi",
       lines: [`${message.author.username} evlilik teklifini reddetti.`],
-      accentColor: "#ef4444",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632 • Evlilik Sistemi",
-      height: 260
+      height: 280
     });
 
     return message.reply({
@@ -913,14 +1117,12 @@ client.on("messageCreate", async (message) => {
 
     const partner = await client.users.fetch(data.partner);
     const buf = await createGeneralCard({
-      badge: "1632  •  EVLİLİK",
       title: `${message.author.username}  •  ${partner.username}`,
       lines: [`Evlilik Tarihi: ${new Date(data.date).toLocaleDateString("tr-TR")}`],
-      accentColor: "#38bdf8",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partner.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632 • Evlilik Kartı",
-      height: 270
+      height: 290
     });
 
     return message.reply({
@@ -937,14 +1139,12 @@ client.on("messageCreate", async (message) => {
     marriages.delete(data.partner);
 
     const buf = await createGeneralCard({
-      badge: "1632  •  BOŞANMA",
       title: `${message.author.username}  •  ${partner.username}`,
       lines: ["Yollar ayrıldı."],
-      accentColor: "#ef4444",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partner.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632 • Evlilik Sistemi",
-      height: 270
+      height: 290
     });
 
     return message.reply({
@@ -1142,14 +1342,12 @@ client.on("interactionCreate", async (interaction) => {
     const proposerUser = await client.users.fetch(proposer);
     const targetUser = await client.users.fetch(target);
     const buf = await createGeneralCard({
-      badge: "1632  •  EVLENDİ",
       title: `${proposerUser.username}  •  ${targetUser.username}`,
       lines: ["Teklif kabul edildi, artık evlisiniz."],
-      accentColor: "#38bdf8",
       leftAvatar: proposerUser.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: targetUser.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632 • Evlilik Sistemi",
-      height: 270
+      height: 290
     });
 
     return interaction.update({
@@ -1162,13 +1360,11 @@ client.on("interactionCreate", async (interaction) => {
     pending.delete(target);
     const targetUser = await client.users.fetch(target);
     const buf = await createGeneralCard({
-      badge: "1632  •  RED",
-      title: "Evlilik Teklifi Reddedildi",
+      title: "Teklif Reddedildi",
       lines: [`${targetUser.username} teklifi reddetti.`],
-      accentColor: "#ef4444",
       leftAvatar: targetUser.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632 • Evlilik Sistemi",
-      height: 260
+      height: 280
     });
 
     return interaction.update({
