@@ -176,62 +176,59 @@ async function createSpotifyCard(member, activity) {
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  drawPinkFrame(ctx, width, height, "#d45d8c");
-
-  roundRect(ctx, 38, 34, 195, 34, 17);
-  ctx.fillStyle = "#fbd6e6";
+  roundRect(ctx, 10, 10, width - 20, height - 20, 28);
+  ctx.fillStyle = "#0a0c0b";
   ctx.fill();
-  ctx.fillStyle = "#8f2d56";
-  ctx.font = "bold 17px sans-serif";
-  ctx.fillText("♫  1632 Spotify", 50, 57);
-
-  roundRect(ctx, width - 220, 34, 150, 34, 17);
-  ctx.fillStyle = "#ffe4f0";
-  ctx.fill();
-  ctx.strokeStyle = "#d45d8c";
-  ctx.lineWidth = 1.3;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#1b2420";
   ctx.stroke();
-  ctx.fillStyle = "#9b315d";
-  ctx.font = "bold 16px sans-serif";
-  ctx.fillText("Şimdi çalıyor", width - 202, 57);
+
+  ctx.fillStyle = "#1db954";
+  ctx.font = "bold 24px sans-serif";
+  ctx.fillText("♫  1632 Spotify", 38, 58);
+
+  roundRect(ctx, width - 195, 32, 155, 36, 18);
+  ctx.fillStyle = "#092614";
+  ctx.fill();
+  ctx.strokeStyle = "#1db954";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = "#22d366";
+  ctx.font = "bold 17px sans-serif";
+  ctx.fillText("Şimdi çalıyor", width - 175, 56);
 
   const coverUrl =
     activity.assets?.largeImageURL({ extension: "png", size: 512 }) ||
     member.user.displayAvatarURL({ extension: "png", size: 512 });
 
-  const coverX = 40;
+  const coverX = 38;
   const coverY = 86;
-  const coverSize = 152;
+  const coverSize = 155;
 
   ctx.save();
-  roundRect(ctx, coverX, coverY, coverSize, coverSize, 20);
+  roundRect(ctx, coverX, coverY, coverSize, coverSize, 18);
   ctx.clip();
   try {
     const img = await loadImage(coverUrl);
     ctx.drawImage(img, coverX, coverY, coverSize, coverSize);
   } catch {
-    ctx.fillStyle = "#f9d5e5";
+    ctx.fillStyle = "#181d1b";
     ctx.fillRect(coverX, coverY, coverSize, coverSize);
   }
   ctx.restore();
 
-  roundRect(ctx, coverX, coverY, coverSize, coverSize, 20);
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "#d45d8c";
-  ctx.stroke();
+  const textX = 218;
+  ctx.fillStyle = "#f4f6f5";
+  ctx.font = "bold 30px sans-serif";
+  ctx.fillText((activity.details || "Bilinmiyor").slice(0, 28), textX, 126);
 
-  const textX = 216;
-  ctx.fillStyle = "#4a1c30";
-  ctx.font = "bold 29px sans-serif";
-  ctx.fillText((activity.details || "Bilinmiyor").slice(0, 28), textX, 125);
+  ctx.fillStyle = "#c7cfcc";
+  ctx.font = "23px sans-serif";
+  ctx.fillText((activity.state || "Bilinmiyor").slice(0, 32), textX, 166);
 
-  ctx.fillStyle = "#9b315d";
-  ctx.font = "22px sans-serif";
-  ctx.fillText((activity.state || "Bilinmiyor").slice(0, 32), textX, 164);
-
-  ctx.fillStyle = "#b85c82";
-  ctx.font = "20px sans-serif";
-  ctx.fillText((activity.assets?.largeText || "Albüm").slice(0, 34), textX, 202);
+  ctx.fillStyle = "#8f9b96";
+  ctx.font = "21px sans-serif";
+  ctx.fillText((activity.assets?.largeText || "Albüm").slice(0, 34), textX, 204);
 
   const start = activity.timestamps?.start ? new Date(activity.timestamps.start).getTime() : Date.now();
   const end = activity.timestamps?.end ? new Date(activity.timestamps.end).getTime() : start + 180000;
@@ -240,27 +237,75 @@ async function createSpotifyCard(member, activity) {
   const elapsed = Math.min(Math.max(0, now - start), duration);
   const progress = elapsed / duration;
 
-  const barX = 40;
+  const barX = 38;
   const barY = 256;
-  const barW = width - 80;
-  const barH = 8;
+  const barW = width - 76;
+  const barH = 7;
 
   roundRect(ctx, barX, barY, barW, barH, 4);
-  ctx.fillStyle = "#f3c6da";
+  ctx.fillStyle = "#222926";
   ctx.fill();
 
-  roundRect(ctx, barX, barY, Math.max(14, barW * progress), barH, 4);
-  ctx.fillStyle = "#d45d8c";
+  roundRect(ctx, barX, barY, Math.max(10, barW * progress), barH, 4);
+  ctx.fillStyle = "#e5e7eb";
   ctx.fill();
 
-  ctx.fillStyle = "#8f2d56";
-  ctx.font = "17px sans-serif";
-  ctx.fillText(formatTime(elapsed), barX, 286);
-  ctx.fillText(formatTime(duration), barX + barW - 44, 286);
+  ctx.fillStyle = "#9ca3af";
+  ctx.font = "18px sans-serif";
+  ctx.fillText(formatTime(elapsed), barX, 288);
+  ctx.fillText(formatTime(duration), barX + barW - 45, 288);
 
-  ctx.fillStyle = "#9b315d";
-  ctx.font = "19px sans-serif";
-  ctx.fillText(`Spotify  •  ${member.user.username}`, width / 2 - 92, 318);
+  ctx.fillStyle = "#9ca3af";
+  ctx.font = "20px sans-serif";
+  ctx.fillText(`Spotify  •  ${member.user.username}`, width / 2 - 90, 322);
+
+  return canvas.toBuffer("image/png");
+}
+
+async function createTweetCard(message, content) {
+  const width = 760;
+  const height = 290;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  roundRect(ctx, 10, 10, width - 20, height - 20, 26);
+  ctx.fillStyle = "#0e141b";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#1d9bf0";
+  ctx.stroke();
+
+  roundRect(ctx, 34, 28, 175, 34, 16);
+  ctx.fillStyle = "#132333";
+  ctx.fill();
+  ctx.fillStyle = "#1d9bf0";
+  ctx.font = "bold 17px sans-serif";
+  ctx.fillText("🐦  1632 TWEET", 48, 51);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 28px sans-serif";
+  ctx.fillText(`@${message.author.username}`.slice(0, 34), 36, 102);
+
+  ctx.fillStyle = "#d9e2ec";
+  ctx.font = "22px sans-serif";
+  wrapText(ctx, content, 36, 144, 445, 29, 2);
+
+  await drawCircularImage(
+    ctx,
+    message.author.displayAvatarURL({ extension: "png", size: 256 }),
+    width - 155,
+    82,
+    115,
+    "#1d9bf0"
+  );
+
+  ctx.fillStyle = "#8b98a5";
+  ctx.font = "18px sans-serif";
+  ctx.fillText(
+    `1632  •  Tweet  •  ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
+    36,
+    height - 28
+  );
 
   return canvas.toBuffer("image/png");
 }
@@ -411,19 +456,11 @@ client.on("messageCreate", async (message) => {
     const content = args.join(" ");
     if (!content) return message.reply("❌ Tweet mesajını yazmalısın!");
 
-    const buf = await createGeneralCard({
-      badge: "🌷 1632 TWEET",
-      title: `@${message.author.username}`,
-      lines: [content],
-      accentColor: "#d45d8c",
-      leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: `1632 • Tweet • ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
-      height: 290
-    });
+    const buf = await createTweetCard(message, content);
 
     const button = new ButtonBuilder()
       .setCustomId("tweet_like")
-      .setLabel("🩷 0")
+      .setLabel("❤️ 0")
       .setStyle(ButtonStyle.Secondary);
 
     const row = new ActionRowBuilder().addComponents(button);
@@ -624,7 +661,7 @@ client.on("interactionCreate", async (interaction) => {
 
     const button = new ButtonBuilder()
       .setCustomId("tweet_like")
-      .setLabel(`🩷 ${users.size}`)
+      .setLabel(`❤️ ${users.size}`)
       .setStyle(ButtonStyle.Secondary);
 
     const row = new ActionRowBuilder().addComponents(button);
