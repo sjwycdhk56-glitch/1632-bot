@@ -9,6 +9,12 @@ const {
   TextInputStyle,
   AttachmentBuilder
 } = require("discord.js");
+const {
+  joinVoiceChannel,
+  getVoiceConnection,
+  VoiceConnectionStatus,
+  entersState
+} = require("@discordjs/voice");
 const { createCanvas, loadImage } = require("@napi-rs/canvas");
 
 const client = new Client({
@@ -129,14 +135,12 @@ async function drawPatBackground(ctx, width, height) {
     const patImg = await loadImage(PAT_BG_URL);
     ctx.drawImage(patImg, 0, 0, width, height);
   } catch {
-    // Fallback beyaz zeminde sevimli kedi çizimi
     ctx.fillStyle = "#f8b4cb";
     ctx.beginPath();
     ctx.arc(width * 0.52, 68, 8, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Üst/orta metinlerin okunabilmesi için hafif yumuşak beyaz katman
   roundRect(ctx, 16, 16, width - 32, height - 32, 22);
   ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
   ctx.fill();
@@ -393,7 +397,6 @@ async function createSpotifyCard(member, activity) {
   const RED = "#ef4444";
   const RED_SOFT = "rgba(239, 68, 68, 0.25)";
 
-  // Koyu zemin + kırağ (frosted/frosty) dış kenar çizgileri
   const bgGrad = ctx.createLinearGradient(0, 0, width, height);
   bgGrad.addColorStop(0, "#191c22");
   bgGrad.addColorStop(0.5, "#101216");
@@ -401,7 +404,6 @@ async function createSpotifyCard(member, activity) {
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // Kırağ / buzlu kristalimsi kenar çerçevesi
   roundRect(ctx, 8, 8, width - 16, height - 16, 30);
   ctx.lineWidth = 3;
   ctx.strokeStyle = "rgba(226, 241, 255, 0.42)";
@@ -412,7 +414,6 @@ async function createSpotifyCard(member, activity) {
   ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
   ctx.stroke();
 
-  // Kırağ kenar tanecikleri / buz çizgileri
   ctx.save();
   ctx.strokeStyle = "rgba(219, 238, 255, 0.35)";
   ctx.lineWidth = 1.2;
@@ -433,7 +434,6 @@ async function createSpotifyCard(member, activity) {
     activity.assets?.largeImageURL({ extension: "png", size: 512 }) ||
     member.user.displayAvatarURL({ extension: "png", size: 512 });
 
-  // Vinil plak detayı (kapağın sağ arkasında)
   const vinylCx = 278;
   const vinylCy = 186;
   const vinylR = 116;
@@ -473,7 +473,6 @@ async function createSpotifyCard(member, activity) {
   }
   ctx.restore();
 
-  // Sol kare albüm kapağı
   const coverX = 34;
   const coverY = 42;
   const coverSize = 276;
@@ -495,7 +494,6 @@ async function createSpotifyCard(member, activity) {
   ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
   ctx.stroke();
 
-  // Sağ üst: kırmızı nokta + ŞU AN ÇALIYOR
   const infoX = 416;
   ctx.fillStyle = RED;
   ctx.beginPath();
@@ -506,7 +504,6 @@ async function createSpotifyCard(member, activity) {
   ctx.font = "bold 21px sans-serif";
   ctx.fillText("ŞU AN ÇALIYOR", infoX + 36, 70);
 
-  // Sağ üst köşe kırmızı 4 nokta
   for (let i = 0; i < 4; i++) {
     ctx.fillStyle = RED;
     ctx.beginPath();
@@ -514,12 +511,10 @@ async function createSpotifyCard(member, activity) {
     ctx.fill();
   }
 
-  // "<kullanıcı> dinliyor" (kırmızı)
   ctx.fillStyle = RED;
   ctx.font = "bold 23px sans-serif";
   ctx.fillText(`${member.user.username} dinliyor`, infoX, 114);
 
-  // Şarkı adı ve sanatçı
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 40px sans-serif";
   ctx.fillText((activity.details || "Bilinmiyor").slice(0, 22), infoX, 162);
@@ -528,7 +523,6 @@ async function createSpotifyCard(member, activity) {
   ctx.font = "28px sans-serif";
   ctx.fillText((activity.state || "Bilinmiyor").slice(0, 26), infoX, 202);
 
-  // İlerleme çubuğu + süreler
   const start = activity.timestamps?.start ? new Date(activity.timestamps.start).getTime() : Date.now();
   const end = activity.timestamps?.end ? new Date(activity.timestamps.end).getTime() : start + 180000;
   const now = Date.now();
@@ -560,11 +554,9 @@ async function createSpotifyCard(member, activity) {
   ctx.fillText(formatTime(elapsed), barX, 282);
   ctx.fillText(formatTime(duration), barX + barW - 44, 282);
 
-  // Alt medya kontrol ikonları (kırmızı/beyaz vurgu)
   const ctrlY = 326;
   const ctrlCenter = infoX + barW / 2;
 
-  // Shuffle (sol)
   ctx.strokeStyle = "#b8bec8";
   ctx.lineWidth = 2.2;
   ctx.beginPath();
@@ -578,7 +570,6 @@ async function createSpotifyCard(member, activity) {
   ctx.lineTo(ctrlCenter - 88, ctrlY - 7);
   ctx.stroke();
 
-  // Prev
   ctx.fillStyle = "#e5e7eb";
   ctx.beginPath();
   ctx.moveTo(ctrlCenter - 46, ctrlY);
@@ -588,7 +579,6 @@ async function createSpotifyCard(member, activity) {
   ctx.fill();
   ctx.fillRect(ctrlCenter - 51, ctrlY - 9, 3, 18);
 
-  // Play daire (kırmızı)
   ctx.fillStyle = RED_SOFT;
   ctx.beginPath();
   ctx.arc(ctrlCenter + 6, ctrlY, 27, 0, Math.PI * 2);
@@ -607,7 +597,6 @@ async function createSpotifyCard(member, activity) {
   ctx.closePath();
   ctx.fill();
 
-  // Next
   ctx.fillStyle = "#e5e7eb";
   ctx.beginPath();
   ctx.moveTo(ctrlCenter + 58, ctrlY);
@@ -617,7 +606,6 @@ async function createSpotifyCard(member, activity) {
   ctx.fill();
   ctx.fillRect(ctrlCenter + 61, ctrlY - 9, 3, 18);
 
-  // Repeat pill (kırmızı kenarlık)
   roundRect(ctx, ctrlCenter + 96, ctrlY - 8, 28, 16, 8);
   ctx.strokeStyle = RED;
   ctx.lineWidth = 2.2;
@@ -793,6 +781,21 @@ async function publishTweet(channel, author, content) {
   });
 }
 
+function attachVoiceKeepAlive(connection) {
+  connection.on(VoiceConnectionStatus.Disconnected, async () => {
+    try {
+      await Promise.race([
+        entersState(connection, VoiceConnectionStatus.Signalling, 5_000),
+        entersState(connection, VoiceConnectionStatus.Connecting, 5_000)
+      ]);
+    } catch {
+      try {
+        connection.destroy();
+      } catch {}
+    }
+  });
+}
+
 client.once("ready", () => {
   console.log(`${client.user.tag} aktif!`);
   client.user.setActivity(".help");
@@ -818,6 +821,46 @@ client.on("messageCreate", async (message) => {
   const mentions = [...message.mentions.users.values()];
   const target = message.mentions.members.first();
 
+  // JOIN (Ses kanalına gir ve kal)
+  if (command === "join") {
+    const voiceChannel = message.member?.voice?.channel;
+    if (!voiceChannel) {
+      return message.reply("Önce bir ses kanalına girmelisin!");
+    }
+
+    try {
+      const existing = getVoiceConnection(message.guild.id);
+      if (existing) {
+        existing.destroy();
+      }
+
+      const connection = joinVoiceChannel({
+        channelId: voiceChannel.id,
+        guildId: message.guild.id,
+        adapterCreator: message.guild.voiceAdapterCreator,
+        selfDeaf: true,
+        selfMute: false
+      });
+
+      attachVoiceKeepAlive(connection);
+      await entersState(connection, VoiceConnectionStatus.Ready, 15_000);
+      return message.reply(`**${voiceChannel.name}** kanalına bağlandım ve aktif kaldım.`);
+    } catch (err) {
+      console.error("Voice join error:", err);
+      return message.reply("Ses kanalına bağlanırken bir hata oluştu.");
+    }
+  }
+
+  // LEAVE (Ses kanalından çık)
+  if (command === "leave") {
+    const connection = getVoiceConnection(message.guild.id);
+    if (!connection) {
+      return message.reply("Şu anda bir ses kanalında değilim.");
+    }
+    connection.destroy();
+    return message.reply("Ses kanalından ayrıldım.");
+  }
+
   // MİYAVLA
   if (command === "miyavla") {
     const targetUser = mentions[0] || null;
@@ -842,7 +885,7 @@ client.on("messageCreate", async (message) => {
     });
   }
 
-  // PAT (özel kedi-kalp arka planı)
+  // PAT
   if (command === "pat") {
     const buf = await createPatCard(message.author, target?.user || null);
     return message.reply({
@@ -933,7 +976,7 @@ client.on("messageCreate", async (message) => {
     const buf = await createGeneralCard({
       title: "1632 Menü",
       lines: [
-        ".kiss • .hug • .sex • .slap • .pat • .cuddle • .miyavla",
+        ".kiss • .hug • .sex • .slap • .pat • .cuddle • .miyavla • .join • .leave",
         ".ship • .profile • .tweet • .spo • .marry • .accept • .reject • .marriage • .divorce"
       ],
       leftAvatar: client.user.displayAvatarURL({ extension: "png", size: 256 }),
