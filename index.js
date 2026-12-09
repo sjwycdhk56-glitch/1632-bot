@@ -66,7 +66,7 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
   }
 }
 
-async function drawCircularImage(ctx, url, x, y, size, fallbackColor = "#1f2430") {
+async function drawCircularImage(ctx, url, x, y, size, borderColor = "#f9a8d4") {
   ctx.save();
   ctx.beginPath();
   ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
@@ -77,9 +77,39 @@ async function drawCircularImage(ctx, url, x, y, size, fallbackColor = "#1f2430"
     const img = await loadImage(url);
     ctx.drawImage(img, x, y, size, size);
   } catch {
-    ctx.fillStyle = fallbackColor;
+    ctx.fillStyle = "#fce7f3";
     ctx.fillRect(x, y, size, size);
   }
+  ctx.restore();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = borderColor;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSoftBackground(ctx, width, height) {
+  const grad = ctx.createLinearGradient(0, 0, width, height);
+  grad.addColorStop(0, "#1c1219");
+  grad.addColorStop(0.55, "#261622");
+  grad.addColorStop(1, "#1a131c");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = "#f472b6";
+  ctx.beginPath();
+  ctx.arc(width - 90, 50, 140, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#fbcfe8";
+  ctx.beginPath();
+  ctx.arc(85, height - 30, 130, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -89,24 +119,26 @@ async function createSpotifyCard(member, activity) {
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  roundRect(ctx, 10, 10, width - 20, height - 20, 28);
-  ctx.fillStyle = "#0a0c0b";
+  drawSoftBackground(ctx, width, height);
+
+  roundRect(ctx, 12, 12, width - 24, height - 24, 30);
+  ctx.fillStyle = "rgba(33, 20, 30, 0.88)";
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = "#1b2420";
+  ctx.strokeStyle = "#f9a8d4";
   ctx.stroke();
 
-  ctx.fillStyle = "#1db954";
+  ctx.fillStyle = "#fbcfe8";
   ctx.font = "bold 24px sans-serif";
-  ctx.fillText("♫  1632 Spotify", 38, 58);
+  ctx.fillText("♫  1632 Soft Spotify", 38, 58);
 
   roundRect(ctx, width - 195, 32, 155, 36, 18);
-  ctx.fillStyle = "#092614";
+  ctx.fillStyle = "rgba(244, 114, 182, 0.18)";
   ctx.fill();
-  ctx.strokeStyle = "#1db954";
+  ctx.strokeStyle = "#f472b6";
   ctx.lineWidth = 1.5;
   ctx.stroke();
-  ctx.fillStyle = "#22d366";
+  ctx.fillStyle = "#fbcfe8";
   ctx.font = "bold 17px sans-serif";
   ctx.fillText("Şimdi çalıyor", width - 175, 56);
 
@@ -119,27 +151,32 @@ async function createSpotifyCard(member, activity) {
   const coverSize = 155;
 
   ctx.save();
-  roundRect(ctx, coverX, coverY, coverSize, coverSize, 18);
+  roundRect(ctx, coverX, coverY, coverSize, coverSize, 22);
   ctx.clip();
   try {
     const img = await loadImage(coverUrl);
     ctx.drawImage(img, coverX, coverY, coverSize, coverSize);
   } catch {
-    ctx.fillStyle = "#181d1b";
+    ctx.fillStyle = "#331d2c";
     ctx.fillRect(coverX, coverY, coverSize, coverSize);
   }
   ctx.restore();
 
+  roundRect(ctx, coverX, coverY, coverSize, coverSize, 22);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#f9a8d4";
+  ctx.stroke();
+
   const textX = 218;
-  ctx.fillStyle = "#f4f6f5";
+  ctx.fillStyle = "#fff1f7";
   ctx.font = "bold 30px sans-serif";
   ctx.fillText((activity.details || "Bilinmiyor").slice(0, 28), textX, 126);
 
-  ctx.fillStyle = "#c7cfcc";
+  ctx.fillStyle = "#f9a8d4";
   ctx.font = "23px sans-serif";
   ctx.fillText((activity.state || "Bilinmiyor").slice(0, 32), textX, 166);
 
-  ctx.fillStyle = "#8f9b96";
+  ctx.fillStyle = "#d8b4c8";
   ctx.font = "21px sans-serif";
   ctx.fillText((activity.assets?.largeText || "Albüm").slice(0, 34), textX, 204);
 
@@ -153,22 +190,22 @@ async function createSpotifyCard(member, activity) {
   const barX = 38;
   const barY = 256;
   const barW = width - 76;
-  const barH = 7;
+  const barH = 8;
 
   roundRect(ctx, barX, barY, barW, barH, 4);
-  ctx.fillStyle = "#222926";
+  ctx.fillStyle = "rgba(251, 207, 232, 0.2)";
   ctx.fill();
 
-  roundRect(ctx, barX, barY, Math.max(10, barW * progress), barH, 4);
-  ctx.fillStyle = "#e5e7eb";
+  roundRect(ctx, barX, barY, Math.max(12, barW * progress), barH, 4);
+  ctx.fillStyle = "#f472b6";
   ctx.fill();
 
-  ctx.fillStyle = "#9ca3af";
+  ctx.fillStyle = "#e5c6d8";
   ctx.font = "18px sans-serif";
   ctx.fillText(formatTime(elapsed), barX, 288);
   ctx.fillText(formatTime(duration), barX + barW - 45, 288);
 
-  ctx.fillStyle = "#9ca3af";
+  ctx.fillStyle = "#e5c6d8";
   ctx.font = "20px sans-serif";
   ctx.fillText(`Spotify  •  ${member.user.username}`, width / 2 - 90, 322);
 
@@ -179,38 +216,40 @@ async function createGeneralCard({
   badge,
   title,
   lines = [],
-  accentColor = "#ff69b4",
+  accentColor = "#f472b6",
   leftAvatar = null,
   rightAvatar = null,
-  footer = "1632  •  Şəkilli Kart",
+  footer = "1632  •  Soft Pembe Kart",
   height = 310
 }) {
   const width = 760;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  roundRect(ctx, 10, 10, width - 20, height - 20, 26);
-  ctx.fillStyle = "#0d0f14";
+  drawSoftBackground(ctx, width, height);
+
+  roundRect(ctx, 12, 12, width - 24, height - 24, 30);
+  ctx.fillStyle = "rgba(33, 20, 30, 0.88)";
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = accentColor;
   ctx.stroke();
 
-  roundRect(ctx, 34, 28, 220, 34, 16);
-  ctx.fillStyle = "#161922";
+  roundRect(ctx, 34, 28, 224, 34, 17);
+  ctx.fillStyle = "rgba(244, 114, 182, 0.16)";
   ctx.fill();
-  ctx.fillStyle = accentColor;
+  ctx.fillStyle = "#fbcfe8";
   ctx.font = "bold 17px sans-serif";
   ctx.fillText(badge, 48, 51);
 
   const hasAvatars = Boolean(leftAvatar || rightAvatar);
   const textMaxWidth = hasAvatars ? 440 : 680;
 
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#fff1f7";
   ctx.font = "bold 28px sans-serif";
   ctx.fillText(title.slice(0, 34), 36, 102);
 
-  ctx.fillStyle = "#c8d0dc";
+  ctx.fillStyle = "#f3d5e5";
   ctx.font = "21px sans-serif";
   let currentY = 142;
   for (const line of lines) {
@@ -219,13 +258,13 @@ async function createGeneralCard({
   }
 
   if (leftAvatar && rightAvatar) {
-    await drawCircularImage(ctx, leftAvatar, width - 220, 82, 110);
-    await drawCircularImage(ctx, rightAvatar, width - 125, 82, 110);
+    await drawCircularImage(ctx, leftAvatar, width - 220, 82, 110, accentColor);
+    await drawCircularImage(ctx, rightAvatar, width - 125, 82, 110, "#fbcfe8");
   } else if (leftAvatar) {
-    await drawCircularImage(ctx, leftAvatar, width - 155, 82, 115);
+    await drawCircularImage(ctx, leftAvatar, width - 155, 82, 115, accentColor);
   }
 
-  ctx.fillStyle = "#8690a0";
+  ctx.fillStyle = "#d8b4c8";
   ctx.font = "18px sans-serif";
   ctx.fillText(footer, 36, height - 28);
 
@@ -248,15 +287,15 @@ client.on("messageCreate", async (message) => {
   // HELP
   if (command === "help") {
     const buf = await createGeneralCard({
-      badge: "💗 1632 KOMUTLAR",
-      title: "1632 Bot Menüsü",
+      badge: "🌸 1632 KOMUTLAR",
+      title: "1632 Soft Menü",
       lines: [
         ".kiss @kişi • .hug @kişi • .sex @kişi • .tweet mesaj • .spo",
         ".marry @kişi • .accept • .reject • .marriage • .divorce"
       ],
-      accentColor: "#ff69b4",
+      accentColor: "#f472b6",
       leftAvatar: client.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Sevgiyle hazırlandı 💗",
+      footer: "1632 • Soft Pembe Tema 🌸",
       height: 290
     });
     return message.reply({
@@ -268,13 +307,13 @@ client.on("messageCreate", async (message) => {
   if (command === "kiss") {
     if (!target) return message.reply("💋 Kimi öpmek istiyorsun? Etiketle!");
     const buf = await createGeneralCard({
-      badge: "💋 1632 KISS",
+      badge: "💋 1632 SOFT KISS",
       title: `${message.author.username}  ♥  ${target.user.username}`,
-      lines: ["Tatlı bir öpücük gönderildi!"],
-      accentColor: "#ff69b4",
+      lines: ["Yumuşacık bir öpücük gönderildi!"],
+      accentColor: "#f472b6",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Eğlence Kartı",
+      footer: "1632 • Soft Kart",
       height: 270
     });
     return message.reply({
@@ -286,13 +325,13 @@ client.on("messageCreate", async (message) => {
   if (command === "hug") {
     if (!target) return message.reply("🫂 Kime sarılmak istiyorsun? Etiketle!");
     const buf = await createGeneralCard({
-      badge: "🫂 1632 HUG",
+      badge: "🌸 1632 SOFT HUG",
       title: `${message.author.username}  ✦  ${target.user.username}`,
-      lines: ["Sıcacık bir sarılma!"],
-      accentColor: "#a855f7",
+      lines: ["Sıcacık ve yumuşacık bir sarılma!"],
+      accentColor: "#f9a8d4",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Eğlence Kartı",
+      footer: "1632 • Soft Kart",
       height: 270
     });
     return message.reply({
@@ -302,18 +341,18 @@ client.on("messageCreate", async (message) => {
 
   // SEX
   if (command === "sex") {
-    if (!target) return message.reply("🔥 Kimi etiketlemek istiyorsun? Birini etiketle!");
+    if (!target) return message.reply("🩷 Kimi etiketlemek istiyorsun? Birini etiketle!");
     if (target.id === message.author.id) {
       return message.reply("😅 Kendini etiketleyemezsin!");
     }
     const buf = await createGeneralCard({
-      badge: "🔥 1632 +18",
-      title: `${message.author.username}  ❤‍🔥  ${target.user.username}`,
-      lines: ["Ateşli bir an yaşandı!"],
-      accentColor: "#f43f5e",
+      badge: "🩷 1632 SOFT +18",
+      title: `${message.author.username}  ♡  ${target.user.username}`,
+      lines: ["Tatlı ve yoğun bir an yaşandı!"],
+      accentColor: "#ec4899",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Eğlence Kartı",
+      footer: "1632 • Soft Kart",
       height: 270
     });
     return message.reply({
@@ -327,18 +366,18 @@ client.on("messageCreate", async (message) => {
     if (!content) return message.reply("❌ Tweet mesajını yazmalısın!");
 
     const buf = await createGeneralCard({
-      badge: "🐦 1632 TWEET",
+      badge: "🌷 1632 TWEET",
       title: `@${message.author.username}`,
       lines: [content],
-      accentColor: "#1DA1F2",
+      accentColor: "#f472b6",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: `1632 • Tweet • ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
+      footer: `1632 • Soft Tweet • ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
       height: 290
     });
 
     const button = new ButtonBuilder()
       .setCustomId("tweet_like")
-      .setLabel("❤️ 0")
+      .setLabel("🩷 0")
       .setStyle(ButtonStyle.Secondary);
 
     const row = new ActionRowBuilder().addComponents(button);
@@ -388,12 +427,12 @@ client.on("messageCreate", async (message) => {
       title: "Evlilik Teklifi!",
       lines: [
         `${message.author.username} -> ${target.user.username}`,
-        "Teklifi kabul ediyor musun? 💗"
+        "Teklifi kabul ediyor musun? 🌸"
       ],
-      accentColor: "#ff69b4",
+      accentColor: "#f472b6",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Evlilik Sistemi",
+      footer: "1632 • Soft Evlilik Sistemi",
       height: 280
     });
 
@@ -433,11 +472,11 @@ client.on("messageCreate", async (message) => {
     const buf = await createGeneralCard({
       badge: "💍 1632 EVLENDİ",
       title: `${message.author.username}  ♡  ${partnerUser.username}`,
-      lines: ["Tebrikler! Artık evlisiniz! 💗"],
-      accentColor: "#ff69b4",
+      lines: ["Tebrikler! Artık evlisiniz! 🌸"],
+      accentColor: "#f472b6",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partnerUser.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Evlilik Sistemi",
+      footer: "1632 • Soft Evlilik Sistemi",
       height: 270
     });
 
@@ -454,12 +493,12 @@ client.on("messageCreate", async (message) => {
 
     pending.delete(message.author.id);
     const buf = await createGeneralCard({
-      badge: "💔 1632 RED",
+      badge: "🌸 1632 RED",
       title: "Teklif Reddedildi",
       lines: [`${message.author.username} evlilik teklifini reddetti.`],
-      accentColor: "#ef4444",
+      accentColor: "#f9a8d4",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Evlilik Sistemi",
+      footer: "1632 • Soft Evlilik Sistemi",
       height: 260
     });
 
@@ -471,17 +510,17 @@ client.on("messageCreate", async (message) => {
   // MARRIAGE
   if (command === "marriage") {
     const data = marriages.get(message.author.id);
-    if (!data) return message.reply("💔 Henüz evli değilsin!");
+    if (!data) return message.reply("🌸 Henüz evli değilsin!");
 
     const partner = await client.users.fetch(data.partner);
     const buf = await createGeneralCard({
-      badge: "💗 1632 EVLİLİK",
+      badge: "🌸 1632 EVLİLİK",
       title: `${message.author.username}  ♡  ${partner.username}`,
       lines: [`Evlilik Tarihi: ${new Date(data.date).toLocaleDateString("tr-TR")}`],
-      accentColor: "#ff69b4",
+      accentColor: "#f472b6",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partner.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Evlilik Kartı",
+      footer: "1632 • Soft Evlilik Kartı",
       height: 270
     });
 
@@ -493,20 +532,20 @@ client.on("messageCreate", async (message) => {
   // DIVORCE
   if (command === "divorce") {
     const data = marriages.get(message.author.id);
-    if (!data) return message.reply("💔 Zaten evli değilsin!");
+    if (!data) return message.reply("🌸 Zaten evli değilsin!");
 
     const partner = await client.users.fetch(data.partner);
     marriages.delete(message.author.id);
     marriages.delete(data.partner);
 
     const buf = await createGeneralCard({
-      badge: "💔 1632 BOŞANMA",
-      title: `${message.author.username}  ✕  ${partner.username}`,
-      lines: ["Boşandınız. İkiniz için de en iyisi olsun."],
-      accentColor: "#94a3b8",
+      badge: "🌸 1632 BOŞANMA",
+      title: `${message.author.username}  ♡  ${partner.username}`,
+      lines: ["Yollar ayrıldı, ikiniz için de en güzeli olsun."],
+      accentColor: "#f9a8d4",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partner.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Evlilik Sistemi",
+      footer: "1632 • Soft Evlilik Sistemi",
       height: 270
     });
 
@@ -539,7 +578,7 @@ client.on("interactionCreate", async (interaction) => {
 
     const button = new ButtonBuilder()
       .setCustomId("tweet_like")
-      .setLabel(`❤️ ${users.size}`)
+      .setLabel(`🩷 ${users.size}`)
       .setStyle(ButtonStyle.Secondary);
 
     const row = new ActionRowBuilder().addComponents(button);
@@ -588,11 +627,11 @@ client.on("interactionCreate", async (interaction) => {
     const buf = await createGeneralCard({
       badge: "💍 1632 EVLENDİ",
       title: `${proposerUser.username}  ♡  ${targetUser.username}`,
-      lines: ["Teklif kabul edildi! Artık evlisiniz! 💗"],
-      accentColor: "#ff69b4",
+      lines: ["Teklif kabul edildi! Artık evlisiniz! 🌸"],
+      accentColor: "#f472b6",
       leftAvatar: proposerUser.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: targetUser.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Evlilik Sistemi",
+      footer: "1632 • Soft Evlilik Sistemi",
       height: 270
     });
 
@@ -606,12 +645,12 @@ client.on("interactionCreate", async (interaction) => {
     pending.delete(target);
     const targetUser = await client.users.fetch(target);
     const buf = await createGeneralCard({
-      badge: "💔 1632 RED",
+      badge: "🌸 1632 RED",
       title: "Evlilik Teklifi Reddedildi",
       lines: [`${targetUser.username} teklifi reddetti.`],
-      accentColor: "#ef4444",
+      accentColor: "#f9a8d4",
       leftAvatar: targetUser.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Evlilik Sistemi",
+      footer: "1632 • Soft Evlilik Sistemi",
       height: 260
     });
 
