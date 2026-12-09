@@ -104,7 +104,7 @@ function drawBow(ctx, cx, cy, scale = 1, color = "#d86b97") {
   ctx.restore();
 }
 
-function drawCoquetteFrame(ctx, width, height, accentColor = "#d96b98") {
+function drawPinkFrame(ctx, width, height, accentColor = "#d96b98") {
   const bgGrad = ctx.createLinearGradient(0, 0, width, height);
   bgGrad.addColorStop(0, "#f7c6d9");
   bgGrad.addColorStop(0.5, "#f2b3cc");
@@ -176,14 +176,14 @@ async function createSpotifyCard(member, activity) {
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  drawCoquetteFrame(ctx, width, height, "#d45d8c");
+  drawPinkFrame(ctx, width, height, "#d45d8c");
 
-  roundRect(ctx, 38, 34, 215, 34, 17);
+  roundRect(ctx, 38, 34, 195, 34, 17);
   ctx.fillStyle = "#fbd6e6";
   ctx.fill();
   ctx.fillStyle = "#8f2d56";
   ctx.font = "bold 17px sans-serif";
-  ctx.fillText("♫  1632 Coquette Spo", 50, 57);
+  ctx.fillText("♫  1632 Spotify", 50, 57);
 
   roundRect(ctx, width - 220, 34, 150, 34, 17);
   ctx.fillStyle = "#ffe4f0";
@@ -272,14 +272,14 @@ async function createGeneralCard({
   accentColor = "#d45d8c",
   leftAvatar = null,
   rightAvatar = null,
-  footer = "1632  •  Coquette Pink Kart",
+  footer = "1632  •  Pink Kart",
   height = 310
 }) {
   const width = 760;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  drawCoquetteFrame(ctx, width, height, accentColor);
+  drawPinkFrame(ctx, width, height, accentColor);
 
   roundRect(ctx, 38, 34, 224, 34, 17);
   ctx.fillStyle = "#fbd6e6";
@@ -334,14 +334,14 @@ client.on("messageCreate", async (message) => {
   if (command === "help") {
     const buf = await createGeneralCard({
       badge: "🎀 1632 KOMUTLAR",
-      title: "1632 Coquette Menü",
+      title: "1632 Menü",
       lines: [
         ".kiss @kişi • .hug @kişi • .sex @kişi • .tweet mesaj • .spo",
         ".marry @kişi • .accept • .reject • .marriage • .divorce"
       ],
       accentColor: "#d45d8c",
       leftAvatar: client.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Coquette Pink 🎀",
+      footer: "1632 • Pink 🎀",
       height: 290
     });
     return message.reply({
@@ -355,11 +355,11 @@ client.on("messageCreate", async (message) => {
     const buf = await createGeneralCard({
       badge: "💋 1632 KISS",
       title: `${message.author.username}  ♥  ${target.user.username}`,
-      lines: ["Tatlı ve narin bir öpücük gönderildi!"],
+      lines: ["Tatlı bir öpücük gönderildi!"],
       accentColor: "#d45d8c",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Coquette Kart",
+      footer: "1632 • Pink Kart",
       height: 270
     });
     return message.reply({
@@ -373,11 +373,11 @@ client.on("messageCreate", async (message) => {
     const buf = await createGeneralCard({
       badge: "🎀 1632 HUG",
       title: `${message.author.username}  ✦  ${target.user.username}`,
-      lines: ["Sıcacık ve pamuk gibi bir sarılma!"],
+      lines: ["Sıcacık bir sarılma!"],
       accentColor: "#d96b98",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Coquette Kart",
+      footer: "1632 • Pink Kart",
       height: 270
     });
     return message.reply({
@@ -394,11 +394,11 @@ client.on("messageCreate", async (message) => {
     const buf = await createGeneralCard({
       badge: "🩷 1632 +18",
       title: `${message.author.username}  ♡  ${target.user.username}`,
-      lines: ["Tatlı ve baş döndürücü bir an yaşandı!"],
+      lines: ["Tatlı bir an yaşandı!"],
       accentColor: "#c84b7e",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Coquette Kart",
+      footer: "1632 • Pink Kart",
       height: 270
     });
     return message.reply({
@@ -417,7 +417,7 @@ client.on("messageCreate", async (message) => {
       lines: [content],
       accentColor: "#d45d8c",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: `1632 • Coquette Tweet • ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
+      footer: `1632 • Tweet • ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
       height: 290
     });
 
@@ -478,7 +478,7 @@ client.on("messageCreate", async (message) => {
       accentColor: "#d45d8c",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Coquette Evlilik Sistemi",
+      footer: "1632 • Evlilik Sistemi",
       height: 280
     });
 
@@ -522,7 +522,7 @@ client.on("messageCreate", async (message) => {
       accentColor: "#d45d8c",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partnerUser.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Coquette Evlilik Sistemi",
+      footer: "1632 • Evlilik Sistemi",
       height: 270
     });
 
@@ -544,7 +544,7 @@ client.on("messageCreate", async (message) => {
       lines: [`${message.author.username} evlilik teklifini reddetti.`],
       accentColor: "#d96b98",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Coquette Evlilik Sistemi",
+      footer: "1632 • Evlilik Sistemi",
       height: 260
     });
 
@@ -566,7 +566,7 @@ client.on("messageCreate", async (message) => {
       accentColor: "#d45d8c",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partner.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Coquette Evlilik Kartı",
+      footer: "1632 • Evlilik Kartı",
       height: 270
     });
 
@@ -591,7 +591,7 @@ client.on("messageCreate", async (message) => {
       accentColor: "#d96b98",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partner.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Coquette Evlilik Sistemi",
+      footer: "1632 • Evlilik Sistemi",
       height: 270
     });
 
@@ -677,7 +677,7 @@ client.on("interactionCreate", async (interaction) => {
       accentColor: "#d45d8c",
       leftAvatar: proposerUser.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: targetUser.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Coquette Evlilik Sistemi",
+      footer: "1632 • Evlilik Sistemi",
       height: 270
     });
 
@@ -696,7 +696,7 @@ client.on("interactionCreate", async (interaction) => {
       lines: [`${targetUser.username} teklifi reddetti.`],
       accentColor: "#d96b98",
       leftAvatar: targetUser.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Coquette Evlilik Sistemi",
+      footer: "1632 • Evlilik Sistemi",
       height: 260
     });
 
