@@ -66,7 +66,86 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
   }
 }
 
-async function drawCircularImage(ctx, url, x, y, size, borderColor = "#f9a8d4") {
+function drawBow(ctx, cx, cy, scale = 1, color = "#d86b97") {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(-14, 0, 14, 9, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(14, 0, 14, 9, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-3, 5);
+  ctx.lineTo(-11, 18);
+  ctx.lineTo(-4, 16);
+  ctx.lineTo(0, 8);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(3, 5);
+  ctx.lineTo(11, 18);
+  ctx.lineTo(4, 16);
+  ctx.lineTo(0, 8);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#ffeaf3";
+  ctx.beginPath();
+  ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawCoquetteFrame(ctx, width, height, accentColor = "#d96b98") {
+  const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+  bgGrad.addColorStop(0, "#f7c6d9");
+  bgGrad.addColorStop(0.5, "#f2b3cc");
+  bgGrad.addColorStop(1, "#ecc0d4");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+  ctx.lineWidth = 1;
+  const step = 22;
+  for (let x = 0; x < width; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < height; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  roundRect(ctx, 14, 14, width - 28, height - 28, 24);
+  ctx.fillStyle = "rgba(255, 246, 250, 0.88)";
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = accentColor;
+  ctx.stroke();
+
+  roundRect(ctx, 22, 22, width - 44, height - 44, 20);
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = "rgba(217, 107, 152, 0.45)";
+  ctx.stroke();
+
+  drawBow(ctx, width - 44, 26, 0.9, accentColor);
+}
+
+async function drawCircularImage(ctx, url, x, y, size, borderColor = "#d96b98") {
   ctx.save();
   ctx.beginPath();
   ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
@@ -85,31 +164,9 @@ async function drawCircularImage(ctx, url, x, y, size, borderColor = "#f9a8d4") 
   ctx.save();
   ctx.beginPath();
   ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3.5;
   ctx.strokeStyle = borderColor;
   ctx.stroke();
-  ctx.restore();
-}
-
-function drawSoftBackground(ctx, width, height) {
-  const grad = ctx.createLinearGradient(0, 0, width, height);
-  grad.addColorStop(0, "#1c1219");
-  grad.addColorStop(0.55, "#261622");
-  grad.addColorStop(1, "#1a131c");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, width, height);
-
-  ctx.save();
-  ctx.globalAlpha = 0.22;
-  ctx.fillStyle = "#f472b6";
-  ctx.beginPath();
-  ctx.arc(width - 90, 50, 140, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#fbcfe8";
-  ctx.beginPath();
-  ctx.arc(85, height - 30, 130, 0, Math.PI * 2);
-  ctx.fill();
   ctx.restore();
 }
 
@@ -119,66 +176,62 @@ async function createSpotifyCard(member, activity) {
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  drawSoftBackground(ctx, width, height);
+  drawCoquetteFrame(ctx, width, height, "#d45d8c");
 
-  roundRect(ctx, 12, 12, width - 24, height - 24, 30);
-  ctx.fillStyle = "rgba(33, 20, 30, 0.88)";
+  roundRect(ctx, 38, 34, 215, 34, 17);
+  ctx.fillStyle = "#fbd6e6";
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#f9a8d4";
-  ctx.stroke();
-
-  ctx.fillStyle = "#fbcfe8";
-  ctx.font = "bold 24px sans-serif";
-  ctx.fillText("♫  1632 Soft Spotify", 38, 58);
-
-  roundRect(ctx, width - 195, 32, 155, 36, 18);
-  ctx.fillStyle = "rgba(244, 114, 182, 0.18)";
-  ctx.fill();
-  ctx.strokeStyle = "#f472b6";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.fillStyle = "#fbcfe8";
+  ctx.fillStyle = "#8f2d56";
   ctx.font = "bold 17px sans-serif";
-  ctx.fillText("Şimdi çalıyor", width - 175, 56);
+  ctx.fillText("♫  1632 Coquette Spo", 50, 57);
+
+  roundRect(ctx, width - 220, 34, 150, 34, 17);
+  ctx.fillStyle = "#ffe4f0";
+  ctx.fill();
+  ctx.strokeStyle = "#d45d8c";
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+  ctx.fillStyle = "#9b315d";
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText("Şimdi çalıyor", width - 202, 57);
 
   const coverUrl =
     activity.assets?.largeImageURL({ extension: "png", size: 512 }) ||
     member.user.displayAvatarURL({ extension: "png", size: 512 });
 
-  const coverX = 38;
+  const coverX = 40;
   const coverY = 86;
-  const coverSize = 155;
+  const coverSize = 152;
 
   ctx.save();
-  roundRect(ctx, coverX, coverY, coverSize, coverSize, 22);
+  roundRect(ctx, coverX, coverY, coverSize, coverSize, 20);
   ctx.clip();
   try {
     const img = await loadImage(coverUrl);
     ctx.drawImage(img, coverX, coverY, coverSize, coverSize);
   } catch {
-    ctx.fillStyle = "#331d2c";
+    ctx.fillStyle = "#f9d5e5";
     ctx.fillRect(coverX, coverY, coverSize, coverSize);
   }
   ctx.restore();
 
-  roundRect(ctx, coverX, coverY, coverSize, coverSize, 22);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#f9a8d4";
+  roundRect(ctx, coverX, coverY, coverSize, coverSize, 20);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#d45d8c";
   ctx.stroke();
 
-  const textX = 218;
-  ctx.fillStyle = "#fff1f7";
-  ctx.font = "bold 30px sans-serif";
-  ctx.fillText((activity.details || "Bilinmiyor").slice(0, 28), textX, 126);
+  const textX = 216;
+  ctx.fillStyle = "#4a1c30";
+  ctx.font = "bold 29px sans-serif";
+  ctx.fillText((activity.details || "Bilinmiyor").slice(0, 28), textX, 125);
 
-  ctx.fillStyle = "#f9a8d4";
-  ctx.font = "23px sans-serif";
-  ctx.fillText((activity.state || "Bilinmiyor").slice(0, 32), textX, 166);
+  ctx.fillStyle = "#9b315d";
+  ctx.font = "22px sans-serif";
+  ctx.fillText((activity.state || "Bilinmiyor").slice(0, 32), textX, 164);
 
-  ctx.fillStyle = "#d8b4c8";
-  ctx.font = "21px sans-serif";
-  ctx.fillText((activity.assets?.largeText || "Albüm").slice(0, 34), textX, 204);
+  ctx.fillStyle = "#b85c82";
+  ctx.font = "20px sans-serif";
+  ctx.fillText((activity.assets?.largeText || "Albüm").slice(0, 34), textX, 202);
 
   const start = activity.timestamps?.start ? new Date(activity.timestamps.start).getTime() : Date.now();
   const end = activity.timestamps?.end ? new Date(activity.timestamps.end).getTime() : start + 180000;
@@ -187,27 +240,27 @@ async function createSpotifyCard(member, activity) {
   const elapsed = Math.min(Math.max(0, now - start), duration);
   const progress = elapsed / duration;
 
-  const barX = 38;
+  const barX = 40;
   const barY = 256;
-  const barW = width - 76;
+  const barW = width - 80;
   const barH = 8;
 
   roundRect(ctx, barX, barY, barW, barH, 4);
-  ctx.fillStyle = "rgba(251, 207, 232, 0.2)";
+  ctx.fillStyle = "#f3c6da";
   ctx.fill();
 
-  roundRect(ctx, barX, barY, Math.max(12, barW * progress), barH, 4);
-  ctx.fillStyle = "#f472b6";
+  roundRect(ctx, barX, barY, Math.max(14, barW * progress), barH, 4);
+  ctx.fillStyle = "#d45d8c";
   ctx.fill();
 
-  ctx.fillStyle = "#e5c6d8";
-  ctx.font = "18px sans-serif";
-  ctx.fillText(formatTime(elapsed), barX, 288);
-  ctx.fillText(formatTime(duration), barX + barW - 45, 288);
+  ctx.fillStyle = "#8f2d56";
+  ctx.font = "17px sans-serif";
+  ctx.fillText(formatTime(elapsed), barX, 286);
+  ctx.fillText(formatTime(duration), barX + barW - 44, 286);
 
-  ctx.fillStyle = "#e5c6d8";
-  ctx.font = "20px sans-serif";
-  ctx.fillText(`Spotify  •  ${member.user.username}`, width / 2 - 90, 322);
+  ctx.fillStyle = "#9b315d";
+  ctx.font = "19px sans-serif";
+  ctx.fillText(`Spotify  •  ${member.user.username}`, width / 2 - 92, 318);
 
   return canvas.toBuffer("image/png");
 }
@@ -216,57 +269,50 @@ async function createGeneralCard({
   badge,
   title,
   lines = [],
-  accentColor = "#f472b6",
+  accentColor = "#d45d8c",
   leftAvatar = null,
   rightAvatar = null,
-  footer = "1632  •  Soft Pembe Kart",
+  footer = "1632  •  Coquette Pink Kart",
   height = 310
 }) {
   const width = 760;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  drawSoftBackground(ctx, width, height);
+  drawCoquetteFrame(ctx, width, height, accentColor);
 
-  roundRect(ctx, 12, 12, width - 24, height - 24, 30);
-  ctx.fillStyle = "rgba(33, 20, 30, 0.88)";
+  roundRect(ctx, 38, 34, 224, 34, 17);
+  ctx.fillStyle = "#fbd6e6";
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = accentColor;
-  ctx.stroke();
-
-  roundRect(ctx, 34, 28, 224, 34, 17);
-  ctx.fillStyle = "rgba(244, 114, 182, 0.16)";
-  ctx.fill();
-  ctx.fillStyle = "#fbcfe8";
+  ctx.fillStyle = "#8f2d56";
   ctx.font = "bold 17px sans-serif";
-  ctx.fillText(badge, 48, 51);
+  ctx.fillText(badge, 50, 57);
 
   const hasAvatars = Boolean(leftAvatar || rightAvatar);
-  const textMaxWidth = hasAvatars ? 440 : 680;
+  const textMaxWidth = hasAvatars ? 430 : 675;
 
-  ctx.fillStyle = "#fff1f7";
+  ctx.fillStyle = "#4a1c30";
   ctx.font = "bold 28px sans-serif";
-  ctx.fillText(title.slice(0, 34), 36, 102);
+  ctx.fillText(title.slice(0, 34), 40, 106);
 
-  ctx.fillStyle = "#f3d5e5";
+  ctx.fillStyle = "#7c2d4e";
   ctx.font = "21px sans-serif";
-  let currentY = 142;
+  let currentY = 146;
   for (const line of lines) {
-    wrapText(ctx, line, 36, currentY, textMaxWidth, 28, 2);
+    wrapText(ctx, line, 40, currentY, textMaxWidth, 28, 2);
     currentY += 34;
   }
 
   if (leftAvatar && rightAvatar) {
-    await drawCircularImage(ctx, leftAvatar, width - 220, 82, 110, accentColor);
-    await drawCircularImage(ctx, rightAvatar, width - 125, 82, 110, "#fbcfe8");
+    await drawCircularImage(ctx, leftAvatar, width - 226, 84, 108, accentColor);
+    await drawCircularImage(ctx, rightAvatar, width - 132, 84, 108, "#e88ab0");
   } else if (leftAvatar) {
-    await drawCircularImage(ctx, leftAvatar, width - 155, 82, 115, accentColor);
+    await drawCircularImage(ctx, leftAvatar, width - 160, 84, 114, accentColor);
   }
 
-  ctx.fillStyle = "#d8b4c8";
+  ctx.fillStyle = "#9b315d";
   ctx.font = "18px sans-serif";
-  ctx.fillText(footer, 36, height - 28);
+  ctx.fillText(footer, 40, height - 32);
 
   return canvas.toBuffer("image/png");
 }
@@ -287,15 +333,15 @@ client.on("messageCreate", async (message) => {
   // HELP
   if (command === "help") {
     const buf = await createGeneralCard({
-      badge: "🌸 1632 KOMUTLAR",
-      title: "1632 Soft Menü",
+      badge: "🎀 1632 KOMUTLAR",
+      title: "1632 Coquette Menü",
       lines: [
         ".kiss @kişi • .hug @kişi • .sex @kişi • .tweet mesaj • .spo",
         ".marry @kişi • .accept • .reject • .marriage • .divorce"
       ],
-      accentColor: "#f472b6",
+      accentColor: "#d45d8c",
       leftAvatar: client.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Soft Pembe Tema 🌸",
+      footer: "1632 • Coquette Pink 🎀",
       height: 290
     });
     return message.reply({
@@ -307,13 +353,13 @@ client.on("messageCreate", async (message) => {
   if (command === "kiss") {
     if (!target) return message.reply("💋 Kimi öpmek istiyorsun? Etiketle!");
     const buf = await createGeneralCard({
-      badge: "💋 1632 SOFT KISS",
+      badge: "💋 1632 KISS",
       title: `${message.author.username}  ♥  ${target.user.username}`,
-      lines: ["Yumuşacık bir öpücük gönderildi!"],
-      accentColor: "#f472b6",
+      lines: ["Tatlı ve narin bir öpücük gönderildi!"],
+      accentColor: "#d45d8c",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Soft Kart",
+      footer: "1632 • Coquette Kart",
       height: 270
     });
     return message.reply({
@@ -323,15 +369,15 @@ client.on("messageCreate", async (message) => {
 
   // HUG
   if (command === "hug") {
-    if (!target) return message.reply("🫂 Kime sarılmak istiyorsun? Etiketle!");
+    if (!target) return message.reply("🎀 Kime sarılmak istiyorsun? Etiketle!");
     const buf = await createGeneralCard({
-      badge: "🌸 1632 SOFT HUG",
+      badge: "🎀 1632 HUG",
       title: `${message.author.username}  ✦  ${target.user.username}`,
-      lines: ["Sıcacık ve yumuşacık bir sarılma!"],
-      accentColor: "#f9a8d4",
+      lines: ["Sıcacık ve pamuk gibi bir sarılma!"],
+      accentColor: "#d96b98",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Soft Kart",
+      footer: "1632 • Coquette Kart",
       height: 270
     });
     return message.reply({
@@ -346,13 +392,13 @@ client.on("messageCreate", async (message) => {
       return message.reply("😅 Kendini etiketleyemezsin!");
     }
     const buf = await createGeneralCard({
-      badge: "🩷 1632 SOFT +18",
+      badge: "🩷 1632 +18",
       title: `${message.author.username}  ♡  ${target.user.username}`,
-      lines: ["Tatlı ve yoğun bir an yaşandı!"],
-      accentColor: "#ec4899",
+      lines: ["Tatlı ve baş döndürücü bir an yaşandı!"],
+      accentColor: "#c84b7e",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Soft Kart",
+      footer: "1632 • Coquette Kart",
       height: 270
     });
     return message.reply({
@@ -369,9 +415,9 @@ client.on("messageCreate", async (message) => {
       badge: "🌷 1632 TWEET",
       title: `@${message.author.username}`,
       lines: [content],
-      accentColor: "#f472b6",
+      accentColor: "#d45d8c",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: `1632 • Soft Tweet • ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
+      footer: `1632 • Coquette Tweet • ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
       height: 290
     });
 
@@ -427,12 +473,12 @@ client.on("messageCreate", async (message) => {
       title: "Evlilik Teklifi!",
       lines: [
         `${message.author.username} -> ${target.user.username}`,
-        "Teklifi kabul ediyor musun? 🌸"
+        "Teklifi kabul ediyor musun? 🎀"
       ],
-      accentColor: "#f472b6",
+      accentColor: "#d45d8c",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Soft Evlilik Sistemi",
+      footer: "1632 • Coquette Evlilik Sistemi",
       height: 280
     });
 
@@ -472,11 +518,11 @@ client.on("messageCreate", async (message) => {
     const buf = await createGeneralCard({
       badge: "💍 1632 EVLENDİ",
       title: `${message.author.username}  ♡  ${partnerUser.username}`,
-      lines: ["Tebrikler! Artık evlisiniz! 🌸"],
-      accentColor: "#f472b6",
+      lines: ["Tebrikler! Artık evlisiniz! 🎀"],
+      accentColor: "#d45d8c",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partnerUser.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Soft Evlilik Sistemi",
+      footer: "1632 • Coquette Evlilik Sistemi",
       height: 270
     });
 
@@ -493,12 +539,12 @@ client.on("messageCreate", async (message) => {
 
     pending.delete(message.author.id);
     const buf = await createGeneralCard({
-      badge: "🌸 1632 RED",
+      badge: "🎀 1632 RED",
       title: "Teklif Reddedildi",
       lines: [`${message.author.username} evlilik teklifini reddetti.`],
-      accentColor: "#f9a8d4",
+      accentColor: "#d96b98",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Soft Evlilik Sistemi",
+      footer: "1632 • Coquette Evlilik Sistemi",
       height: 260
     });
 
@@ -510,17 +556,17 @@ client.on("messageCreate", async (message) => {
   // MARRIAGE
   if (command === "marriage") {
     const data = marriages.get(message.author.id);
-    if (!data) return message.reply("🌸 Henüz evli değilsin!");
+    if (!data) return message.reply("🎀 Henüz evli değilsin!");
 
     const partner = await client.users.fetch(data.partner);
     const buf = await createGeneralCard({
-      badge: "🌸 1632 EVLİLİK",
+      badge: "🎀 1632 EVLİLİK",
       title: `${message.author.username}  ♡  ${partner.username}`,
       lines: [`Evlilik Tarihi: ${new Date(data.date).toLocaleDateString("tr-TR")}`],
-      accentColor: "#f472b6",
+      accentColor: "#d45d8c",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partner.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Soft Evlilik Kartı",
+      footer: "1632 • Coquette Evlilik Kartı",
       height: 270
     });
 
@@ -532,20 +578,20 @@ client.on("messageCreate", async (message) => {
   // DIVORCE
   if (command === "divorce") {
     const data = marriages.get(message.author.id);
-    if (!data) return message.reply("🌸 Zaten evli değilsin!");
+    if (!data) return message.reply("🎀 Zaten evli değilsin!");
 
     const partner = await client.users.fetch(data.partner);
     marriages.delete(message.author.id);
     marriages.delete(data.partner);
 
     const buf = await createGeneralCard({
-      badge: "🌸 1632 BOŞANMA",
+      badge: "🎀 1632 BOŞANMA",
       title: `${message.author.username}  ♡  ${partner.username}`,
       lines: ["Yollar ayrıldı, ikiniz için de en güzeli olsun."],
-      accentColor: "#f9a8d4",
+      accentColor: "#d96b98",
       leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: partner.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Soft Evlilik Sistemi",
+      footer: "1632 • Coquette Evlilik Sistemi",
       height: 270
     });
 
@@ -627,11 +673,11 @@ client.on("interactionCreate", async (interaction) => {
     const buf = await createGeneralCard({
       badge: "💍 1632 EVLENDİ",
       title: `${proposerUser.username}  ♡  ${targetUser.username}`,
-      lines: ["Teklif kabul edildi! Artık evlisiniz! 🌸"],
-      accentColor: "#f472b6",
+      lines: ["Teklif kabul edildi! Artık evlisiniz! 🎀"],
+      accentColor: "#d45d8c",
       leftAvatar: proposerUser.displayAvatarURL({ extension: "png", size: 256 }),
       rightAvatar: targetUser.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Soft Evlilik Sistemi",
+      footer: "1632 • Coquette Evlilik Sistemi",
       height: 270
     });
 
@@ -645,12 +691,12 @@ client.on("interactionCreate", async (interaction) => {
     pending.delete(target);
     const targetUser = await client.users.fetch(target);
     const buf = await createGeneralCard({
-      badge: "🌸 1632 RED",
+      badge: "🎀 1632 RED",
       title: "Evlilik Teklifi Reddedildi",
       lines: [`${targetUser.username} teklifi reddetti.`],
-      accentColor: "#f9a8d4",
+      accentColor: "#d96b98",
       leftAvatar: targetUser.displayAvatarURL({ extension: "png", size: 256 }),
-      footer: "1632 • Soft Evlilik Sistemi",
+      footer: "1632 • Coquette Evlilik Sistemi",
       height: 260
     });
 
