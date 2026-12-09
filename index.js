@@ -40,138 +40,6 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-async function drawCircleAvatar(ctx, url, x, y, r, fallbackColor = "#222733") {
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(x + r, y + r, r, 0, Math.PI * 2);
-  ctx.closePath();
-  ctx.clip();
-  try {
-    const img = await loadImage(url);
-    ctx.drawImage(img, x, y, r * 2, r * 2);
-  } catch {
-    ctx.fillStyle = fallbackColor;
-    ctx.fillRect(x, y, r * 2, r * 2);
-  }
-  ctx.restore();
-}
-
-async function createSpotifyCard(member, activity) {
-  const width = 760;
-  const height = 340;
-  const canvas = createCanvas(width, height);
-  const ctx = canvas.getContext("2d");
-
-  roundRect(ctx, 10, 10, width - 20, height - 20, 28);
-  ctx.fillStyle = "#0b0d0c";
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#1c2420";
-  ctx.stroke();
-
-  ctx.fillStyle = "#1db954";
-  ctx.font = "bold 24px sans-serif";
-  ctx.fillText("♫  1632 Spotify", 38, 58);
-
-  roundRect(ctx, width - 195, 32, 155, 36, 18);
-  ctx.fillStyle = "#092614";
-  ctx.fill();
-  ctx.strokeStyle = "#1db954";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.fillStyle = "#22d366";
-  ctx.font = "bold 17px sans-serif";
-  ctx.fillText("Şimdi çalıyor", width - 175, 56);
-
-  const coverUrl =
-    activity.assets?.largeImageURL({ extension: "png", size: 512 }) ||
-    member.user.displayAvatarURL({ extension: "png", size: 512 });
-
-  const coverX = 38;
-  const coverY = 86;
-  const coverSize = 155;
-
-  ctx.save();
-  roundRect(ctx, coverX, coverY, coverSize, coverSize, 18);
-  ctx.clip();
-  try {
-    const img = await loadImage(coverUrl);
-    ctx.drawImage(img, coverX, coverY, coverSize, coverSize);
-  } catch {
-    ctx.fillStyle = "#181d1b";
-    ctx.fillRect(coverX, coverY, coverSize, coverSize);
-  }
-  ctx.restore();
-
-  const textX = 218;
-  ctx.fillStyle = "#f4f6f5";
-  ctx.font = "bold 30px sans-serif";
-  ctx.fillText((activity.details || "Bilinmiyor").slice(0, 28), textX, 126);
-
-  ctx.fillStyle = "#c7cfcc";
-  ctx.font = "23px sans-serif";
-  ctx.fillText((activity.state || "Bilinmiyor").slice(0, 32), textX, 166);
-
-  ctx.fillStyle = "#8f9b96";
-  ctx.font = "21px sans-serif";
-  ctx.fillText((activity.assets?.largeText || "Albüm").slice(0, 34), textX, 204);
-
-  const start = activity.timestamps?.start ? new Date(activity.timestamps.start).getTime() : Date.now();
-  const end = activity.timestamps?.end ? new Date(activity.timestamps.end).getTime() : start + 180000;
-  const now = Date.now();
-  const duration = Math.max(1000, end - start);
-  const elapsed = Math.min(Math.max(0, now - start), duration);
-  const progress = elapsed / duration;
-
-  Tamamdır, onda botun demək olar ki, **bütün əsas əmrləri** (`help`, `kiss`, `hug`, `tweet`, `spo`, `marry`, `accept`, `reject`, `marriage`, `divorce`) şəkilli kart kimi işləsin!
-
-Aşağıdakı tam `index.js` kodunda:
-* **`.spo`** — göndərdiyin şəkildəki kimi tünd yaşıl-qara **1632 Spotify** kartı (albom şəkli, vaxt çubuğu, mahnı/sənətçi/albom məlumatları).
-* **`.kiss`, `.hug`, `.tweet`, `.marry`, `.accept`, `.reject`, `.marriage`, `.divorce`, `.help`** — hamısı şəkilli PNG kart kimi hazırlanır və kanala göndərilir.
-
-```javascript
-const {
-  Client,
-  GatewayIntentBits,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  AttachmentBuilder
-} = require("discord.js");
-const { createCanvas, loadImage } = require("@napi-rs/canvas");
-
-const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
-    GatewayIntentBits.GuildPresences,
-    GatewayIntentBits.GuildMembers
-  ]
-});
-
-const PREFIX = ".";
-const marriages = new Map();
-const pending = new Map();
-const likes = new Map();
-
-function formatTime(ms) {
-  const totalSec = Math.max(0, Math.floor(ms / 1000));
-  const min = Math.floor(totalSec / 60);
-  const sec = totalSec % 60;
-  return `${min}:${sec.toString().padStart(2, "0")}`;
-}
-
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
 function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
   const words = text.split(" ");
   let line = "";
@@ -383,7 +251,7 @@ client.on("messageCreate", async (message) => {
       badge: "💗 1632 KOMUTLAR",
       title: "1632 Bot Menüsü",
       lines: [
-        ".kiss @kişi • .hug @kişi • .tweet mesaj • .spo",
+        ".kiss @kişi • .hug @kişi • .sex @kişi • .tweet mesaj • .spo",
         ".marry @kişi • .accept • .reject • .marriage • .divorce"
       ],
       accentColor: "#ff69b4",
@@ -429,6 +297,27 @@ client.on("messageCreate", async (message) => {
     });
     return message.reply({
       files: [new AttachmentBuilder(buf, { name: "hug.png" })]
+    });
+  }
+
+  // SEX
+  if (command === "sex") {
+    if (!target) return message.reply("🔥 Kimi etiketlemek istiyorsun? Birini etiketle!");
+    if (target.id === message.author.id) {
+      return message.reply("😅 Kendini etiketleyemezsin!");
+    }
+    const buf = await createGeneralCard({
+      badge: "🔥 1632 +18",
+      title: `${message.author.username}  ❤‍🔥  ${target.user.username}`,
+      lines: ["Ateşli bir an yaşandı!"],
+      accentColor: "#f43f5e",
+      leftAvatar: message.author.displayAvatarURL({ extension: "png", size: 256 }),
+      rightAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
+      footer: "1632 • Eğlence Kartı",
+      height: 270
+    });
+    return message.reply({
+      files: [new AttachmentBuilder(buf, { name: "sex.png" })]
     });
   }
 
