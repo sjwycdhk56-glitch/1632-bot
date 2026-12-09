@@ -1,7 +1,11 @@
 {
   "name": "1632-bot",
   "version": "1.0.0",
+  "description": "1632 Discord Bot",
   "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
   "dependencies": {
     "discord.js": "^14.16.3",
     "@discordjs/voice": "^0.17.0",
