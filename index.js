@@ -7,7 +7,8 @@ const {
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
-  AttachmentBuilder
+  AttachmentBuilder,
+  PermissionsBitField
 } = require("discord.js");
 const {
   joinVoiceChannel,
@@ -30,8 +31,7 @@ const client = new Client({
 
 const PREFIX = ".";
 const TWEET_CHANNEL_ID = "1580240655001587923";
-// İstersen bot açılışında otomatik gireceği ses kanal ID'sini buraya yaz:
-const TARGET_VOICE_CHANNEL_ID = "";
+const TARGET_VOICE_CHANNEL_ID = "1577673252040478851";
 
 const PAT_BG_URL =
   "https://image.pollinations.ai/prompt/cute%20minimal%20pixel%20art%20white%20cat%20with%20small%20pink%20heart%20on%20pure%20white%20background%20clean%202d?width=760&height=300&nologo=true";
@@ -42,6 +42,23 @@ const marriages = new Map();
 const pending = new Map();
 const tweetStore = new Map();
 const desiredVoiceChannels = new Map();
+const reconnectTimers = new Map();
+
+function parseDurationToMs(input) {
+  if (!input) return null;
+  const match = String(input).trim().match(/^(\d+)\s*(s|sn|m|d|h|sa|g|w)$/i);
+  if (!match) return null;
+  const value = parseInt(match[1], 10);
+  const unit = match[2].toLowerCase();
+  if (value <= 0) return null;
+
+  if (unit === "s" || unit === "sn") return value * 1000;
+  if (unit === "m") return value * 60 * 1000;
+  if (unit === "h" || unit === "sa") return value * 60 * 60 * 1000;
+  if (unit === "d" || unit === "g") return value * 24 * 60 * 60 * 1000;
+  if (unit === "w") return value * 7 * 24 * 60 * 60 * 1000;
+  return null;
+}
 
 function formatTime(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -400,7 +417,6 @@ async function createSpotifyCard(member, activity) {
   const RED = "#ef4444";
   const RED_SOFT = "rgba(239, 68, 68, 0.24)";
 
-  // Koyu kart zemini
   roundRect(ctx, 10, 10, width - 20, height - 20, 28);
   const bgGrad = ctx.createLinearGradient(0, 0, width, height);
   bgGrad.addColorStop(0, "#14161a");
@@ -409,7 +425,6 @@ async function createSpotifyCard(member, activity) {
   ctx.fillStyle = bgGrad;
   ctx.fill();
 
-  // Kırağ / buzlu kristalimsi dış kenar hatları
   roundRect(ctx, 10, 10, width - 20, height - 20, 28);
   ctx.lineWidth = 3;
   ctx.strokeStyle = "rgba(224, 242, 254, 0.45)";
@@ -440,7 +455,6 @@ async function createSpotifyCard(member, activity) {
     activity.assets?.largeImageURL({ extension: "png", size: 512 }) ||
     member.user.displayAvatarURL({ extension: "png", size: 512 });
 
-  // Sol tam yükseklikte kare albüm kapağı (referans görseldeki gibi)
   const coverX = 24;
   const coverY = 24;
   const coverSize = height - 48;
@@ -457,7 +471,6 @@ async function createSpotifyCard(member, activity) {
   }
   ctx.restore();
 
-  // Kapak sağında yuvarlak kırmızı halkalı plak detayı
   const discCx = coverX + coverSize + 36;
   const discCy = height / 2 + 6;
   const discR = 68;
@@ -486,11 +499,9 @@ async function createSpotifyCard(member, activity) {
   }
   ctx.restore();
 
-  // Sağ bilgi alanı
   const infoX = discCx + 84;
   const infoRight = width - 44;
 
-  // Üst satır: Kırmızı nokta + ŞU AN ÇALIYOR + sağda kırmızı 4 nokta
   ctx.fillStyle = RED;
   ctx.beginPath();
   ctx.arc(infoX + 9, 54, 9, 0, Math.PI * 2);
@@ -507,12 +518,10 @@ async function createSpotifyCard(member, activity) {
     ctx.fill();
   }
 
-  // "<kullanıcı> dinliyor" (kırmızı)
   ctx.fillStyle = RED;
   ctx.font = "bold 21px sans-serif";
   ctx.fillText(`${member.user.username} dinliyor`, infoX, 108);
 
-  // Şarkı adı & sanatçı
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 40px sans-serif";
   ctx.fillText((activity.details || "Bilinmiyor").slice(0, 22), infoX, 156);
@@ -521,7 +530,6 @@ async function createSpotifyCard(member, activity) {
   ctx.font = "25px sans-serif";
   ctx.fillText((activity.state || "Bilinmiyor").slice(0, 26), infoX, 194);
 
-  // İlerleme çubuğu + süreler
   const start = activity.timestamps?.start ? new Date(activity.timestamps.start).getTime() : Date.now();
   const end = activity.timestamps?.end ? new Date(activity.timestamps.end).getTime() : start + 180000;
   const now = Date.now();
@@ -553,11 +561,9 @@ async function createSpotifyCard(member, activity) {
   ctx.fillText(formatTime(elapsed), barX, 282);
   ctx.fillText(formatTime(duration), infoRight - 38, 282);
 
-  // Alt kontrol ikonları
   const ctrlY = 326;
   const ctrlCenter = barX + barW / 2;
 
-  // Shuffle
   ctx.strokeStyle = "#b5bcc7";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -571,7 +577,6 @@ async function createSpotifyCard(member, activity) {
   ctx.lineTo(ctrlCenter - 82, ctrlY - 6);
   ctx.stroke();
 
-  // Prev
   ctx.fillStyle = "#e5e7eb";
   ctx.beginPath();
   ctx.moveTo(ctrlCenter - 44, ctrlY);
@@ -581,7 +586,6 @@ async function createSpotifyCard(member, activity) {
   ctx.fill();
   ctx.fillRect(ctrlCenter - 49, ctrlY - 8, 2.5, 16);
 
-  // Kırmızı Play daire
   ctx.fillStyle = RED_SOFT;
   ctx.beginPath();
   ctx.arc(ctrlCenter + 6, ctrlY, 26, 0, Math.PI * 2);
@@ -600,7 +604,6 @@ async function createSpotifyCard(member, activity) {
   ctx.closePath();
   ctx.fill();
 
-  // Next
   ctx.fillStyle = "#e5e7eb";
   ctx.beginPath();
   ctx.moveTo(ctrlCenter + 55, ctrlY);
@@ -610,7 +613,6 @@ async function createSpotifyCard(member, activity) {
   ctx.fill();
   ctx.fillRect(ctrlCenter + 58, ctrlY - 8, 2.5, 16);
 
-  // Repeat
   roundRect(ctx, ctrlCenter + 90, ctrlY - 7, 26, 14, 7);
   ctx.strokeStyle = RED;
   ctx.lineWidth = 2;
@@ -786,11 +788,65 @@ async function publishTweet(channel, author, content) {
   });
 }
 
+async function resolveVoiceChannel(guildId, fallbackChannel = null) {
+  if (fallbackChannel && fallbackChannel.isVoiceBased?.()) {
+    return fallbackChannel;
+  }
+
+  const saved = desiredVoiceChannels.get(guildId);
+  if (saved?.channelId) {
+    const ch = await client.channels.fetch(saved.channelId).catch(() => null);
+    if (ch && ch.isVoiceBased()) return ch;
+  }
+
+  if (TARGET_VOICE_CHANNEL_ID) {
+    const ch = await client.channels.fetch(TARGET_VOICE_CHANNEL_ID).catch(() => null);
+    if (ch && ch.isVoiceBased() && ch.guild.id === guildId) {
+      return ch;
+    }
+  }
+
+  return null;
+}
+
+function scheduleReconnect(guildId, fallbackChannel = null) {
+  if (!desiredVoiceChannels.has(guildId)) return;
+  if (reconnectTimers.has(guildId)) return;
+
+  const timer = setTimeout(async () => {
+    reconnectTimers.delete(guildId);
+    const targetChannel = await resolveVoiceChannel(guildId, fallbackChannel);
+    if (!targetChannel) return;
+    try {
+      await connectToVoiceChannel(targetChannel);
+    } catch {
+      scheduleReconnect(guildId, targetChannel);
+    }
+  }, 3_000);
+
+  reconnectTimers.set(guildId, timer);
+}
+
 async function connectToVoiceChannel(voiceChannel) {
   if (!voiceChannel || !voiceChannel.guild) return null;
 
-  const existing = getVoiceConnection(voiceChannel.guild.id);
-  if (existing) {
+  const guildId = voiceChannel.guild.id;
+  desiredVoiceChannels.set(guildId, { channelId: voiceChannel.id, channel: voiceChannel });
+
+  if (reconnectTimers.has(guildId)) {
+    clearTimeout(reconnectTimers.get(guildId));
+    reconnectTimers.delete(guildId);
+  }
+
+  const existing = getVoiceConnection(guildId);
+  if (existing && existing.joinConfig.channelId === voiceChannel.id) {
+    if (existing.state.status === VoiceConnectionStatus.Ready) {
+      return existing;
+    }
+    try {
+      existing.destroy();
+    } catch {}
+  } else if (existing) {
     try {
       existing.destroy();
     } catch {}
@@ -798,7 +854,7 @@ async function connectToVoiceChannel(voiceChannel) {
 
   const connection = joinVoiceChannel({
     channelId: voiceChannel.id,
-    guildId: voiceChannel.guild.id,
+    guildId,
     adapterCreator: voiceChannel.guild.voiceAdapterCreator,
     selfDeaf: true,
     selfMute: false
@@ -811,16 +867,15 @@ async function connectToVoiceChannel(voiceChannel) {
         entersState(connection, VoiceConnectionStatus.Connecting, 5_000)
       ]);
     } catch {
-      const target = desiredVoiceChannels.get(voiceChannel.guild.id);
-      if (target) {
-        setTimeout(() => {
-          connectToVoiceChannel(target.channel).catch(() => {});
-        }, 3_000);
-      }
       try {
         connection.destroy();
       } catch {}
+      scheduleReconnect(guildId, voiceChannel);
     }
+  });
+
+  connection.on(VoiceConnectionStatus.Destroyed, () => {
+    scheduleReconnect(guildId, voiceChannel);
   });
 
   await entersState(connection, VoiceConnectionStatus.Ready, 15_000);
@@ -834,11 +889,24 @@ client.once("ready", async () => {
   if (TARGET_VOICE_CHANNEL_ID) {
     const channel = await client.channels.fetch(TARGET_VOICE_CHANNEL_ID).catch(() => null);
     if (channel && channel.isVoiceBased()) {
-      desiredVoiceChannels.set(channel.guild.id, { channel });
-      connectToVoiceChannel(channel).catch((err) => {
-        console.error("Startup voice join error:", err);
+      desiredVoiceChannels.set(channel.guild.id, { channelId: channel.id, channel });
+      connectToVoiceChannel(channel).catch(() => {
+        scheduleReconnect(channel.guild.id, channel);
       });
     }
+  }
+});
+
+client.on("voiceStateUpdate", (oldState, newState) => {
+  const guildId = newState.guild?.id || oldState.guild?.id;
+  if (!guildId || !client.user) return;
+  if (oldState.member?.id !== client.user.id && newState.member?.id !== client.user.id) return;
+
+  const target = desiredVoiceChannels.get(guildId);
+  if (!target) return;
+
+  if (!newState.channelId || newState.channelId !== target.channelId) {
+    scheduleReconnect(guildId, target.channel);
   }
 });
 
@@ -862,6 +930,122 @@ client.on("messageCreate", async (message) => {
   const mentions = [...message.mentions.users.values()];
   const target = message.mentions.members.first();
 
+  // BAN: .ban @kullanıcı [sebep]
+  if (command === "ban") {
+    if (!message.member.permissions.has(PermissionsBitField.Flags.BanMembers)) {
+      return message.reply("Bu komutu kullanmak için **Üyeleri Yasakla** yetkin yok.");
+    }
+    if (!target) {
+      return message.reply("Yasaklamak istediğin kişiyi etiketle. Örnek: `.ban @kişi sebep`");
+    }
+    if (target.id === message.author.id) {
+      return message.reply("Kendini yasaklayamazsın.");
+    }
+    if (target.id === client.user.id) {
+      return message.reply("Kendimi yasaklayamam.");
+    }
+    if (!target.bannable) {
+      return message.reply("Bu kullanıcıyı yasaklayamıyorum. Rol sırasını veya yetkilerimi kontrol et.");
+    }
+
+    const reason = args.slice(1).join(" ") || "Sebep belirtilmedi";
+    try {
+      await target.ban({ reason });
+      const buf = await createGeneralCard({
+        title: "Kullanıcı Yasaklandı",
+        lines: [`${target.user.username} yasaklandı.`, `Sebep: ${reason}`],
+        leftAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
+        footer: `Yetkili: ${message.author.username} • 1632`,
+        height: 290
+      });
+      return message.reply({
+        files: [new AttachmentBuilder(buf, { name: "ban.png" })]
+      });
+    } catch (err) {
+      console.error("Ban error:", err);
+      return message.reply("Yasaklama işlemi sırasında bir hata oluştu.");
+    }
+  }
+
+  // KICK: .kick @kullanıcı [sebep]
+  if (command === "kick") {
+    if (!message.member.permissions.has(PermissionsBitField.Flags.KickMembers)) {
+      return message.reply("Bu komutu kullanmak için **Üyeleri At** yetkin yok.");
+    }
+    if (!target) {
+      return message.reply("Atmak istediğin kişiyi etiketle. Örnek: `.kick @kişi sebep`");
+    }
+    if (target.id === message.author.id) {
+      return message.reply("Kendini sunucudan atamazsın.");
+    }
+    if (target.id === client.user.id) {
+      return message.reply("Kendimi sunucudan atamam.");
+    }
+    if (!target.kickable) {
+      return message.reply("Bu kullanıcıyı atamıyorum. Rol sırasını veya yetkilerimi kontrol et.");
+    }
+
+    const reason = args.slice(1).join(" ") || "Sebep belirtilmedi";
+    try {
+      await target.kick(reason);
+      const buf = await createGeneralCard({
+        title: "Kullanıcı Atıldı",
+        lines: [`${target.user.username} sunucudan atıldı.`, `Sebep: ${reason}`],
+        leftAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
+        footer: `Yetkili: ${message.author.username} • 1632`,
+        height: 290
+      });
+      return message.reply({
+        files: [new AttachmentBuilder(buf, { name: "kick.png" })]
+      });
+    } catch (err) {
+      console.error("Kick error:", err);
+      return message.reply("Atma işlemi sırasında bir hata oluştu.");
+    }
+  }
+
+  // MUTE (Timeout): .mute @kullanıcı [süre: 10m, 1h, 1d] [sebep]
+  if (command === "mute") {
+    if (!message.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) {
+      return message.reply("Bu komutu kullanmak için **Üyelere Zaman Aşımı Uygula** yetkin yok.");
+    }
+    if (!target) {
+      return message.reply("Susturmak istediğin kişiyi etiketle. Örnek: `.mute @kişi 10m sebep`");
+    }
+    if (target.id === message.author.id) {
+      return message.reply("Kendini susturamazsın.");
+    }
+    if (target.id === client.user.id) {
+      return message.reply("Kendimi susturamam.");
+    }
+    if (!target.moderatable) {
+      return message.reply("Bu kullanıcıyı susturamıyorum. Rol sırasını veya yetkilerimi kontrol et.");
+    }
+
+    const durationArg = args[1];
+    const durationMs = parseDurationToMs(durationArg) || 10 * 60 * 1000;
+    const reasonStartIndex = parseDurationToMs(durationArg) ? 2 : 1;
+    const reason = args.slice(reasonStartIndex).join(" ") || "Sebep belirtilmedi";
+    const durationLabel = parseDurationToMs(durationArg) ? durationArg : "10m";
+
+    try {
+      await target.timeout(durationMs, reason);
+      const buf = await createGeneralCard({
+        title: "Kullanıcı Susturuldu",
+        lines: [`${target.user.username} (${durationLabel}) susturuldu.`, `Sebep: ${reason}`],
+        leftAvatar: target.user.displayAvatarURL({ extension: "png", size: 256 }),
+        footer: `Yetkili: ${message.author.username} • 1632`,
+        height: 290
+      });
+      return message.reply({
+        files: [new AttachmentBuilder(buf, { name: "mute.png" })]
+      });
+    } catch (err) {
+      console.error("Mute error:", err);
+      return message.reply("Susturma işlemi sırasında bir hata oluştu.");
+    }
+  }
+
   // JOIN
   if (command === "join") {
     const voiceChannel = message.member?.voice?.channel;
@@ -870,7 +1054,6 @@ client.on("messageCreate", async (message) => {
     }
 
     try {
-      desiredVoiceChannels.set(message.guild.id, { channel: voiceChannel });
       await connectToVoiceChannel(voiceChannel);
       return message.reply(`**${voiceChannel.name}** kanalına bağlandım ve otomatik takip açıldı.`);
     } catch (err) {
@@ -882,6 +1065,10 @@ client.on("messageCreate", async (message) => {
   // LEAVE
   if (command === "leave") {
     desiredVoiceChannels.delete(message.guild.id);
+    if (reconnectTimers.has(message.guild.id)) {
+      clearTimeout(reconnectTimers.get(message.guild.id));
+      reconnectTimers.delete(message.guild.id);
+    }
     const connection = getVoiceConnection(message.guild.id);
     if (!connection) {
       return message.reply("Şu anda bir ses kanalında değilim.");
@@ -1006,7 +1193,7 @@ client.on("messageCreate", async (message) => {
       title: "1632 Menü",
       lines: [
         ".kiss • .hug • .sex • .slap • .pat • .cuddle • .miyavla • .join • .leave",
-        ".ship • .profile • .tweet • .spo • .marry • .accept • .reject • .marriage • .divorce"
+        ".ban • .kick • .mute • .ship • .profile • .tweet • .spo • .marry • .divorce"
       ],
       leftAvatar: client.user.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632",
