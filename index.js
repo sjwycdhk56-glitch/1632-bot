@@ -22,6 +22,8 @@ const client = new Client({
 });
 
 const PREFIX = ".";
+const TWEET_CHANNEL_ID = "1580240655001587923";
+
 const marriages = new Map();
 const pending = new Map();
 const tweetStore = new Map();
@@ -171,6 +173,53 @@ async function drawCircularImage(ctx, url, x, y, size, borderColor = "#d96b98") 
   ctx.strokeStyle = borderColor;
   ctx.stroke();
   ctx.restore();
+}
+
+async function createTweetPanelCard(guildName = "1632") {
+  const width = 760;
+  const height = 270;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#08090c";
+  ctx.fillRect(0, 0, width, height);
+
+  roundRect(ctx, 12, 12, width - 24, height - 24, 24);
+  ctx.fillStyle = "#0d0f14";
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#262c38";
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 25px sans-serif";
+  ctx.fillText(`${guildName.toUpperCase()}  |  Tweet Atma Rehberi`, 36, 56);
+
+  ctx.fillStyle = "#e7e9ea";
+  ctx.font = "bold 20px sans-serif";
+  ctx.fillText("Tweet İçeriği", 36, 98);
+
+  ctx.fillStyle = "#b8c0cc";
+  ctx.font = "19px sans-serif";
+  ctx.fillText("Maksimum 280 karakter içermelidir.", 36, 130);
+  ctx.fillText("Emoji ve Hashtag kullanabilirsiniz.", 36, 160);
+
+  ctx.strokeStyle = "#1d222b";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(36, 196);
+  ctx.lineTo(width - 36, 196);
+  ctx.stroke();
+
+  ctx.fillStyle = "#71767b";
+  ctx.font = "17px sans-serif";
+  ctx.fillText("Aşağıdaki butona basarak tweet paylaşabilirsin.", 36, 228);
+
+  ctx.fillStyle = "#1d9bf0";
+  ctx.font = "bold 46px sans-serif";
+  ctx.fillText("🕊", width - 108, 86);
+
+  return canvas.toBuffer("image/png");
 }
 
 async function createSpotifyCard(member, activity) {
@@ -337,6 +386,24 @@ function buildTweetButtons(tweetId, likesCount, commentsCount) {
   );
 }
 
+async function publishTweet(channel, author, content) {
+  const buf = await createTweetCard(author, content, 0, 0);
+  const sent = await channel.send({
+    files: [new AttachmentBuilder(buf, { name: "tweet.png" })]
+  });
+
+  tweetStore.set(sent.id, {
+    author,
+    content,
+    likes: new Set(),
+    comments: []
+  });
+
+  await sent.edit({
+    components: [buildTweetButtons(sent.id, 0, 0)]
+  });
+}
+
 async function createGeneralCard({
   badge,
   title,
@@ -396,11 +463,40 @@ client.once("ready", () => {
 
 client.on("messageCreate", async (message) => {
   if (message.author.bot || !message.guild) return;
+
+  if (
+    message.channel.id === TWEET_CHANNEL_ID &&
+    !message.content.startsWith(PREFIX) &&
+    message.content.trim().length > 0
+  ) {
+    const text = message.content.trim().slice(0, 280);
+    await message.delete().catch(() => {});
+    return publishTweet(message.channel, message.author, text);
+  }
+
   if (!message.content.startsWith(PREFIX)) return;
 
   const args = message.content.slice(1).trim().split(/\s+/);
   const command = args.shift()?.toLowerCase();
   const target = message.mentions.members.first();
+
+  // TWEET PANEL KURMA (.tweetpanel)
+  if (command === "tweetpanel") {
+    const targetChannel =
+      await client.channels.fetch(TWEET_CHANNEL_ID).catch(() => message.channel);
+    const panelBuf = await createTweetPanelCard(message.guild.name);
+    const panelRow = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("open_tweet_modal")
+        .setLabel("Tweet At")
+        .setStyle(ButtonStyle.Primary)
+    );
+
+    return targetChannel.send({
+      files: [new AttachmentBuilder(panelBuf, { name: "tweet-panel.png" })],
+      components: [panelRow]
+    });
+  }
 
   // HELP
   if (command === "help") {
@@ -409,7 +505,7 @@ client.on("messageCreate", async (message) => {
       title: "1632 Menü",
       lines: [
         ".kiss @kişi • .hug @kişi • .sex @kişi • .tweet mesaj • .spo",
-        ".marry @kişi • .accept • .reject • .marriage • .divorce"
+        ".marry @kişi • .accept • .reject • .marriage • .divorce • .tweetpanel"
       ],
       accentColor: "#d45d8c",
       leftAvatar: client.user.displayAvatarURL({ extension: "png", size: 256 }),
@@ -480,24 +576,13 @@ client.on("messageCreate", async (message) => {
 
   // TWEET
   if (command === "tweet") {
-    const content = args.join(" ");
+    const content = args.join(" ").slice(0, 280);
     if (!content) return message.reply("❌ Tweet mesajını yazmalısın!");
 
-    const buf = await createTweetCard(message.author, content, 0, 0);
-    const sent = await message.channel.send({
-      files: [new AttachmentBuilder(buf, { name: "tweet.png" })]
-    });
+    const targetChannel =
+      await client.channels.fetch(TWEET_CHANNEL_ID).catch(() => message.channel);
 
-    tweetStore.set(sent.id, {
-      author: message.author,
-      content,
-      likes: new Set(),
-      comments: []
-    });
-
-    await sent.edit({
-      components: [buildTweetButtons(sent.id, 0, 0)]
-    });
+    await publishTweet(targetChannel, message.author, content);
   }
 
   // SPOTIFY
@@ -669,6 +754,22 @@ client.on("messageCreate", async (message) => {
 // BUTTONS & MODALS
 client.on("interactionCreate", async (interaction) => {
   if (interaction.isModalSubmit()) {
+    if (interaction.customId === "new_tweet_modal") {
+      const tweetText = interaction.fields.getTextInputValue("new_tweet_input").trim();
+      if (!tweetText) {
+        return interaction.reply({ content: "Boş tweet paylaşılamaz.", ephemeral: true });
+      }
+
+      const targetChannel =
+        await client.channels.fetch(TWEET_CHANNEL_ID).catch(() => interaction.channel);
+
+      await publishTweet(targetChannel, interaction.user, tweetText);
+      return interaction.reply({
+        content: "✅ Tweetin paylaşıldı!",
+        ephemeral: true
+      });
+    }
+
     if (interaction.customId.startsWith("tweet_comment_modal_")) {
       const tweetId = interaction.customId.replace("tweet_comment_modal_", "");
       const tweet = tweetStore.get(tweetId);
@@ -707,6 +808,23 @@ client.on("interactionCreate", async (interaction) => {
   }
 
   if (!interaction.isButton()) return;
+
+  // OPEN NEW TWEET MODAL
+  if (interaction.customId === "open_tweet_modal") {
+    const modal = new ModalBuilder()
+      .setCustomId("new_tweet_modal")
+      .setTitle("Tweet Paylaş");
+
+    const input = new TextInputBuilder()
+      .setCustomId("new_tweet_input")
+      .setLabel("Tweet İçeriği (Max 280 karakter)")
+      .setStyle(TextInputStyle.Paragraph)
+      .setRequired(true)
+      .setMaxLength(280);
+
+    modal.addComponents(new ActionRowBuilder().addComponents(input));
+    return interaction.showModal(modal);
+  }
 
   // TWEET LIKE
   if (interaction.customId.startsWith("tweet_like_")) {
