@@ -31,6 +31,7 @@ const client = new Client({
 
 const PREFIX = ".";
 const TWEET_CHANNEL_ID = "1580240655001587923";
+const CONFESSION_CHANNEL_ID = "1580971790145032223";
 const TARGET_VOICE_CHANNEL_ID = "1577673252040478851";
 
 const PAT_BG_URL =
@@ -41,6 +42,8 @@ const RIBBON_BG_URL =
 const marriages = new Map();
 const pending = new Map();
 const tweetStore = new Map();
+const confessionStore = new Map();
+let confessionCounter = 0;
 const desiredVoiceChannels = new Map();
 const reconnectTimers = new Map();
 
@@ -788,6 +791,154 @@ async function publishTweet(channel, author, content) {
   });
 }
 
+async function createConfessionPanelCard(guildName = "1632") {
+  const width = 760;
+  const height = 270;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#08090c";
+  ctx.fillRect(0, 0, width, height);
+
+  roundRect(ctx, 12, 12, width - 24, height - 24, 24);
+  ctx.fillStyle = "#0d0f14";
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#262c38";
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 25px sans-serif";
+  ctx.fillText(`${guildName.toUpperCase()}  |  İtiraf Paneli`, 36, 56);
+
+  ctx.fillStyle = "#e7e9ea";
+  ctx.font = "bold 20px sans-serif";
+  ctx.fillText("Anonim veya Açık İtiraf", 36, 98);
+
+  ctx.fillStyle = "#b8c0cc";
+  ctx.font = "19px sans-serif";
+  ctx.fillText("Anonim butonla kimliğin gizli paylaşılır.", 36, 130);
+  ctx.fillText("Açık butonla kullanıcı adınla görünür.", 36, 160);
+
+  ctx.strokeStyle = "#1d222b";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(36, 196);
+  ctx.lineTo(width - 36, 196);
+  ctx.stroke();
+
+  ctx.fillStyle = "#71767b";
+  ctx.font = "17px sans-serif";
+  ctx.fillText("Aşağıdaki butonlardan birini seçerek itirafını yazabilirsin.", 36, 228);
+
+  ctx.fillStyle = "#ec4899";
+  ctx.font = "bold 42px sans-serif";
+  ctx.fillText("✦", width - 96, 86);
+
+  return canvas.toBuffer("image/png");
+}
+
+async function createConfessionCard(author, content, isAnonymous, confessionNo, likesCount = 0) {
+  const width = 820;
+  const height = 270;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#060607";
+  ctx.fillRect(0, 0, width, height);
+
+  const avatarSize = 54;
+  const avatarX = 48;
+  const avatarY = 38;
+  const contentX = 122;
+
+  if (isAnonymous) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2);
+    ctx.fillStyle = "#161922";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#31384a";
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "#e5e7eb";
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText("?", avatarX + 20, avatarY + 36);
+
+    ctx.fillStyle = "#f3f4f6";
+    ctx.font = "bold 23px sans-serif";
+    ctx.fillText(`Anonim İtiraf #${confessionNo}`, contentX, 58);
+
+    ctx.fillStyle = "#71767b";
+    ctx.font = "19px sans-serif";
+    ctx.fillText("@anonim", contentX, 85);
+  } else {
+    await drawCircularImage(
+      ctx,
+      author.displayAvatarURL({ extension: "png", size: 256 }),
+      avatarX,
+      avatarY,
+      avatarSize,
+      null
+    );
+
+    ctx.fillStyle = "#f3f4f6";
+    ctx.font = "bold 23px sans-serif";
+    ctx.fillText(`${author.globalName || author.username} • #${confessionNo}`, contentX, 58);
+
+    ctx.fillStyle = "#71767b";
+    ctx.font = "19px sans-serif";
+    ctx.fillText(`@${author.username} (Açık İtiraf)`, contentX, 85);
+  }
+
+  ctx.fillStyle = "#4b5058";
+  ctx.font = "bold 22px sans-serif";
+  ctx.fillText("•••", width - 62, 52);
+
+  ctx.fillStyle = "#e7e9ea";
+  ctx.font = "bold 22px sans-serif";
+  wrapText(ctx, content, contentX, 134, width - contentX - 48, 30, 2);
+
+  const statsY = 228;
+  ctx.fillStyle = likesCount > 0 ? "#f91880" : "#71767b";
+  ctx.font = "19px sans-serif";
+  ctx.fillText(`♥ ${likesCount} Beğeni`, contentX, statsY);
+
+  return canvas.toBuffer("image/png");
+}
+
+function buildConfessionButtons(confessionId, likesCount) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`confession_like_${confessionId}`)
+      .setLabel(`Beğen (${likesCount})`)
+      .setStyle(ButtonStyle.Secondary)
+  );
+}
+
+async function publishConfession(channel, author, content, isAnonymous) {
+  confessionCounter += 1;
+  const number = confessionCounter;
+  const buf = await createConfessionCard(author, content, isAnonymous, number, 0);
+  const sent = await channel.send({
+    files: [new AttachmentBuilder(buf, { name: "confession.png" })]
+  });
+
+  confessionStore.set(sent.id, {
+    author,
+    content,
+    isAnonymous,
+    number,
+    likes: new Set()
+  });
+
+  await sent.edit({
+    components: [buildConfessionButtons(sent.id, 0)]
+  });
+}
+
 async function resolveVoiceChannel(guildId, fallbackChannel = null) {
   if (fallbackChannel && fallbackChannel.isVoiceBased?.()) {
     return fallbackChannel;
@@ -929,6 +1080,30 @@ client.on("messageCreate", async (message) => {
   const command = args.shift()?.toLowerCase();
   const mentions = [...message.mentions.users.values()];
   const target = message.mentions.members.first();
+
+  // İTİRAF PANELİ: .itirafpanel
+  if (command === "itirafpanel") {
+    const targetChannel = CONFESSION_CHANNEL_ID
+      ? await client.channels.fetch(CONFESSION_CHANNEL_ID).catch(() => message.channel)
+      : message.channel;
+
+    const panelBuf = await createConfessionPanelCard(message.guild.name);
+    const panelRow = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("open_anon_confession_modal")
+        .setLabel("Anonim İtiraf")
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId("open_public_confession_modal")
+        .setLabel("Açık İtiraf")
+        .setStyle(ButtonStyle.Primary)
+    );
+
+    return targetChannel.send({
+      files: [new AttachmentBuilder(panelBuf, { name: "itiraf-panel.png" })],
+      components: [panelRow]
+    });
+  }
 
   // BAN: .ban @kullanıcı [sebep]
   if (command === "ban") {
@@ -1193,7 +1368,7 @@ client.on("messageCreate", async (message) => {
       title: "1632 Menü",
       lines: [
         ".kiss • .hug • .sex • .slap • .pat • .cuddle • .miyavla • .join • .leave",
-        ".ban • .kick • .mute • .ship • .profile • .tweet • .spo • .marry • .divorce"
+        ".ban • .kick • .mute • .ship • .profile • .tweet • .itirafpanel • .spo"
       ],
       leftAvatar: client.user.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632",
@@ -1414,6 +1589,24 @@ client.on("messageCreate", async (message) => {
 
 client.on("interactionCreate", async (interaction) => {
   if (interaction.isModalSubmit()) {
+    if (interaction.customId === "anon_confession_modal" || interaction.customId === "public_confession_modal") {
+      const confessionText = interaction.fields.getTextInputValue("confession_input").trim();
+      if (!confessionText) {
+        return interaction.reply({ content: "Boş itiraf paylaşılamaz.", ephemeral: true });
+      }
+
+      const isAnonymous = interaction.customId === "anon_confession_modal";
+      const targetChannel = CONFESSION_CHANNEL_ID
+        ? await client.channels.fetch(CONFESSION_CHANNEL_ID).catch(() => interaction.channel)
+        : interaction.channel;
+
+      await publishConfession(targetChannel, interaction.user, confessionText, isAnonymous);
+      return interaction.reply({
+        content: isAnonymous ? "Anonim itirafın paylaşıldı." : "Açık itirafın paylaşıldı.",
+        ephemeral: true
+      });
+    }
+
     if (interaction.customId === "new_tweet_modal") {
       const tweetText = interaction.fields.getTextInputValue("new_tweet_input").trim();
       if (!tweetText) {
@@ -1468,6 +1661,54 @@ client.on("interactionCreate", async (interaction) => {
   }
 
   if (!interaction.isButton()) return;
+
+  if (interaction.customId === "open_anon_confession_modal" || interaction.customId === "open_public_confession_modal") {
+    const isAnon = interaction.customId === "open_anon_confession_modal";
+    const modal = new ModalBuilder()
+      .setCustomId(isAnon ? "anon_confession_modal" : "public_confession_modal")
+      .setTitle(isAnon ? "Anonim İtiraf Yaz" : "Açık İtiraf Yaz");
+
+    const input = new TextInputBuilder()
+      .setCustomId("confession_input")
+      .setLabel("İtirafın (Max 280 karakter)")
+      .setStyle(TextInputStyle.Paragraph)
+      .setRequired(true)
+      .setMaxLength(280);
+
+    modal.addComponents(new ActionRowBuilder().addComponents(input));
+    return interaction.showModal(modal);
+  }
+
+  if (interaction.customId.startsWith("confession_like_")) {
+    const confessionId = interaction.customId.replace("confession_like_", "");
+    const conf = confessionStore.get(confessionId);
+
+    if (!conf) {
+      return interaction.reply({
+        content: "Bu itirafın bilgisi bulunamadı.",
+        ephemeral: true
+      });
+    }
+
+    if (conf.likes.has(interaction.user.id)) {
+      conf.likes.delete(interaction.user.id);
+    } else {
+      conf.likes.add(interaction.user.id);
+    }
+
+    const updatedBuf = await createConfessionCard(
+      conf.author,
+      conf.content,
+      conf.isAnonymous,
+      conf.number,
+      conf.likes.size
+    );
+
+    return interaction.update({
+      files: [new AttachmentBuilder(updatedBuf, { name: "confession.png" })],
+      components: [buildConfessionButtons(confessionId, conf.likes.size)]
+    });
+  }
 
   if (interaction.customId === "open_tweet_modal") {
     const modal = new ModalBuilder()
