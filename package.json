@@ -1,3 +1,4 @@
+
 {
   "name": "1632-bot",
   "version": "1.0.0",
@@ -8,7 +9,7 @@
   },
   "dependencies": {
     "discord.js": "^14.16.3",
-    "@discordjs/voice": "^0.17.0",
+    "@discordjs/voice": "^0.18.0",
     "libsodium-wrappers": "^0.7.15",
     "@napi-rs/canvas": "^0.1.52"
   }
