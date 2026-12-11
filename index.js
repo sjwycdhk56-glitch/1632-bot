@@ -20,9 +20,9 @@ const {
   VoiceConnectionStatus
 } = require("@discordjs/voice");
 
-// ==================================
-// 1632 AYARLARI
-// ==================================
+// ==========================================
+// 1632 - BLACK & DARK BURGUNDY EDITION
+// ==========================================
 
 const PREFIX = ".";
 const TOKEN = process.env.DISCORD_TOKEN;
@@ -31,7 +31,15 @@ const ACTION_CHANNEL_ID = "1580240655001587923";
 const CONFESSION_CHANNEL_ID = "1580971790145032223";
 const VOICE_CHANNEL_ID = "1577673252040478851";
 
-const COLOR = 0x171717;
+const BURGUNDY = 0x581B2B;
+const DARK_RED = 0x8B263D;
+
+const GIFS = {
+  kiss: process.env.KISS_GIF || "",
+  hug: process.env.HUG_GIF || "",
+  miyav: process.env.MIYAV_GIF || "",
+  sex: process.env.FLIRT_GIF || ""
+};
 
 const client = new Client({
   intents: [
@@ -47,54 +55,76 @@ const client = new Client({
 
 const likes = new Map();
 const voiceConnections = new Map();
+const manuallyLeft = new Set();
 
-// ==================================
+// ==========================================
 // EMBED TASARIMI
-// ==================================
+// ==========================================
 
 function makeEmbed(title, description) {
   return new EmbedBuilder()
-    .setColor(COLOR)
+    .setColor(BURGUNDY)
     .setTitle(title)
     .setDescription(description)
-    .setFooter({ text: "1632 • BOT" })
+    .setFooter({ text: "1632  •  BLACK EDITION" })
     .setTimestamp();
 }
 
-// ==================================
-// RASTGELE ÜYE
-// ==================================
+function addGif(embed, url) {
+  if (url && /^https:\/\/.+\.(gif|png|jpe?g|webp)(\?.*)?$/i.test(url)) {
+    embed.setImage(url);
+  }
+  return embed;
+}
 
-async function randomMember(guild, excludeId) {
+function progressBar(percent) {
+  const full = Math.round(percent / 10);
+  return "❤️".repeat(full) + "🖤".repeat(10 - full);
+}
+
+async function getRandomMember(guild, excludeId) {
   const members = await guild.members.fetch();
 
-  const people = members.filter(member =>
+  const eligible = members.filter(member =>
     !member.user.bot && member.id !== excludeId
   );
 
-  if (!people.size) return null;
-
-  return people.random();
+  return eligible.size ? eligible.random() : null;
 }
 
-// ==================================
-// SES KANALINA KATIL
-// ==================================
+async function getActionChannel() {
+  const channel = await client.channels.fetch(ACTION_CHANNEL_ID);
+  return channel?.isTextBased() ? channel : null;
+}
 
-async function connectVoice() {
+// ==========================================
+// SES KANALI
+// ==========================================
+
+async function connectVoice(guildId) {
   try {
     const channel = await client.channels.fetch(VOICE_CHANNEL_ID);
 
     if (!channel || !channel.isVoiceBased()) {
-      console.log("1632: Ses kanalı bulunamadı.");
-      return;
+      console.log("1632: Ses kanalı bulunamadı veya ses kanalı değil.");
+      return false;
+    }
+
+    if (guildId && channel.guild.id !== guildId) {
+      console.log("1632: Ses kanalı bu sunucuya ait değil.");
+      return false;
     }
 
     const guild = channel.guild;
-    const old = voiceConnections.get(guild.id);
+    manuallyLeft.delete(guild.id);
 
-    if (old && old.state.status !== VoiceConnectionStatus.Destroyed) {
-      return;
+    const previous = voiceConnections.get(guild.id);
+
+    if (
+      previous &&
+      previous.state.status !== VoiceConnectionStatus.Destroyed
+    ) {
+      return true;
     }
 
     const connection = joinVoiceChannel({
@@ -113,166 +143,203 @@ async function connectVoice() {
       connection.destroy();
       voiceConnections.delete(guild.id);
 
-      setTimeout(() => {
-        connectVoice();
-      }, 5000);
+      if (!manuallyLeft.has(guild.id)) {
+        setTimeout(() => connectVoice(guild.id), 7000);
+      }
     });
 
-    await entersState(
-      connection,
-      VoiceConnectionStatus.Ready,
-      20000
-    );
+    await entersState(connection, VoiceConnectionStatus.Ready, 20000);
 
     console.log("1632: Ses kanalına bağlandı.");
+    return true;
   } catch (error) {
-    console.error("Ses bağlantısı hatası:", error.message);
+    console.error("Ses bağlantısı:", error.message);
+    return false;
   }
 }
 
-// ==================================
-// BOT AÇILDIĞINDA
-// ==================================
+// ==========================================
+// BOT HAZIR
+// ==========================================
 
 client.once(Events.ClientReady, async () => {
   console.log(`${client.user.tag} aktif!`);
-
   client.user.setActivity("1632 • .help");
 
+  // Bir neçə server varsa, göstərilən səs kanalının serverinə qoşulur.
   await connectVoice();
 });
 
-// ==================================
+// ==========================================
 // KOMUTLAR
-// ==================================
+// ==========================================
 
 client.on(Events.MessageCreate, async message => {
   if (message.author.bot || !message.guild) return;
   if (!message.content.startsWith(PREFIX)) return;
 
-  const args = message.content
-    .slice(PREFIX.length)
-    .trim()
-    .split(/\s+/);
-
-  const command = args.shift()?.toLowerCase();
+  const parts = message.content.slice(PREFIX.length).trim().split(/\s+/);
+  const command = (parts.shift() || "").toLowerCase();
+  const target = message.mentions.members.first();
 
   if (!command) return;
-
-  const target = message.mentions.members.first();
 
   try {
 
     // HELP
     if (command === "help") {
-      const embed = makeEmbed(
-        "1632 • Komutlar",
+      const helpEmbed = makeEmbed(
+        "1632  •  COMMAND CENTER",
         [
-          "**Eğlence**",
-          "`.ship` — Rastgele eşleşme",
-          "`.miyav [@kişi]` — Miyavla",
-          "`.kiss @kişi` — Öpücük gönder",
-          "`.hug @kişi` — Sarıl",
-          "`.sex @kişi` — Flört şakası",
-          "`.tweet mesaj` — Tweet paylaş",
-          "`.spo [@kişi]` — Spotify durumunu göster",
+          "```EĞLENCE```",
+          "♡ `.ship [@kişi]` — Rastgele veya etiketli eşleşme",
+          "♡ `.miyav [@kişi]` — Rastgele veya etiketli miyav",
+          "♡ `.kiss @kişi` — Öpücük gönder",
+          "♡ `.hug @kişi` — Sarılma gönder",
+          "♡ `.sex @kişi` — Flört şakası",
+          "♡ `.tweet mesaj` — Tweet paylaş",
+          "♡ `.spo [@kişi]` — Spotify durumunu göster",
           "",
-          "**İtiraf**",
-          "`.itiraf` — İtiraf paneli",
+          "```İTİRAF```",
+          "♡ `.itiraf` — İtiraf panelini gönder",
           "",
-          "**Ses**",
-          "`.join` / `.ses` — Ses kanalına katıl",
-          "`.leave` — Ses kanalından ayrıl",
+          "```SES```",
+          "♡ `.join` / `.ses` — Ses kanalına katıl",
+          "♡ `.leave` — Ses kanalından ayrıl",
           "",
-          "**Yetkili**",
-          "`.ban @kişi [sebep]`",
-          "`.mute @kişi [süre]`"
+          "```YETKİLİ```",
+          "♡ `.ban @kişi [sebep]`",
+          "♡ `.mute @kişi [10m/1h/1d]`"
         ].join("\n")
       );
 
-      return message.reply({ embeds: [embed] });
-    }
+      helpEmbed.setThumbnail(client.user.displayAvatarURL());
 
-    // SHIP
-    if (command === "ship") {
-      const person = await randomMember(
-        message.guild,
-        message.author.id
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setLabel("1632")
+          .setStyle(ButtonStyle.Link)
+          .setURL("https://discord.com")
       );
 
+      return message.reply({
+        embeds: [helpEmbed],
+        components: [row]
+      });
+    }
+
+    // SHIP — RANDOM OR MENTIONED USER
+    if (command === "ship") {
+      let person = target;
+
       if (!person) {
-        return message.reply("Eşleştirme için yeterli kişi yok.");
+        person = await getRandomMember(message.guild, message.author.id);
+      }
+
+      if (!person) {
+        return message.reply("Eşleşme için uygun başka bir üye bulunamadı. 🖤");
+      }
+
+      if (person.id === message.author.id) {
+        return message.reply("Kendinle ship yapamazsın. ❤️");
       }
 
       const percent = Math.floor(Math.random() * 101);
 
-      const embed = makeEmbed(
-        "1632 • Ship ♡",
-        `${message.author} + ${person}\n\n**Uyumluluk: %${percent}**`
+      let result = "Biraz zamana ihtiyacınız var...";
+      if (percent >= 90) result = "Ruh eşinizi bulmuş olabilirsiniz! ❤️";
+      else if (percent >= 70) result = "Aranızda güçlü bir enerji var. ♡";
+      else if (percent >= 40) result = "Güzel bir başlangıç olabilir.";
+      else result = "Bu aşk biraz zor görünüyor... 🖤";
+
+      const shipEmbed = makeEmbed(
+        "1632  •  LOVE MATCH",
+        [
+          `**${message.author.username}**  ×  **${person.user.username}**`,
+          "",
+          `## ❤️  %${percent}`,
+          progressBar(percent),
+          "",
+          `*${result}*`
+        ].join("\n")
       );
 
-      return message.channel.send({ embeds: [embed] });
+      shipEmbed.setAuthor({
+        name: message.author.username,
+        iconURL: message.author.displayAvatarURL()
+      });
+      shipEmbed.setThumbnail(person.user.displayAvatarURL());
+
+      return message.channel.send({ embeds: [shipEmbed] });
     }
 
     // MIYAV
     if (command === "miyav") {
       const person = target ||
-        await randomMember(message.guild, message.author.id);
+        await getRandomMember(message.guild, message.author.id);
 
       if (!person) {
-        return message.reply("Kimse bulunamadı.");
+        return message.reply("Miyavlayacak bir kullanıcı bulunamadı.");
       }
 
-      const embed = makeEmbed(
-        "1632 • Miyav",
-        `${message.author} → ${person}\n\n**Miyavvv!** 🐾`
+      const miyavEmbed = makeEmbed(
+        "1632  •  MIYAV",
+        `**${message.author.username}**  →  **${person.user.username}**\n\nMiyavvv! ♡`
       );
 
-      return message.channel.send({ embeds: [embed] });
+      miyavEmbed.setThumbnail(person.user.displayAvatarURL());
+      addGif(miyavEmbed, GIFS.miyav);
+
+      return message.channel.send({ embeds: [miyavEmbed] });
     }
 
     // SPOTIFY
     if (command === "spo") {
       const member = target || message.member;
-
       const activity = member.presence?.activities.find(
-        activity =>
-          activity.name === "Spotify" &&
-          activity.type === 2
+        item => item.name === "Spotify" && item.type === 2
       );
 
       if (!activity) {
         return message.reply({
           embeds: [
             makeEmbed(
-              "1632 • Spotify Durumu",
-              `${member} şu anda Spotify dinlemiyor.`
+              "1632  •  SPOTIFY",
+              `${member} şu anda Discord üzerinden Spotify dinleme etkinliği göstermiyor. 🖤`
             )
           ]
         });
       }
 
-      const embed = makeEmbed(
-        "1632 • Spotify Durumu",
+      const spotifyEmbed = makeEmbed(
+        "1632  •  NOW PLAYING",
         [
-          `**Dinleyen:** ${member}`,
+          `**DINLEYEN**`,
+          `${member}`,
           "",
-          `**Şarkı:** ${activity.details || "Bilinmiyor"}`,
-          `**Sanatçı:** ${activity.state || "Bilinmiyor"}`,
-          `**Albüm:** ${activity.assets?.largeText || "Bilinmiyor"}`,
+          `**ŞARKI**`,
+          `${activity.details || "Bilinmiyor"}`,
           "",
-          "**Şu anda dinliyor...**"
+          `**SANATÇI**`,
+          `${activity.state || "Bilinmiyor"}`,
+          "",
+          `**ALBÜM**`,
+          `${activity.assets?.largeText || "Bilinmiyor"}`,
+          "",
+          "❤️  **ŞU ANDA DİNLİYOR**"
         ].join("\n")
       );
 
-      try {
-        const image = activity.assets?.largeImageURL();
+      spotifyEmbed.setAuthor({
+        name: `${member.user.username} • Spotify`,
+        iconURL: member.user.displayAvatarURL()
+      });
 
-        if (image) {
-          embed.setThumbnail(image);
-        }
+      try {
+        const artwork = activity.assets?.largeImageURL();
+        if (artwork) spotifyEmbed.setThumbnail(artwork);
       } catch (error) {
-        console.log("Spotify görseli alınamadı.");
+        console.log("Spotify albüm görseli alınamadı.");
       }
 
       const components = [];
@@ -281,20 +348,19 @@ client.on(Events.MessageCreate, async message => {
         activity.syncId &&
         /^[a-zA-Z0-9]{22}$/.test(activity.syncId)
       ) {
-        const row = new ActionRowBuilder().addComponents(
-          new ButtonBuilder()
-            .setLabel("Spotify'da Dinle")
-            .setStyle(ButtonStyle.Link)
-            .setURL(
-              `https://open.spotify.com/track/${activity.syncId}`
-            )
+        components.push(
+          new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+              .setLabel("SPOTIFY'DA DİNLE")
+              .setEmoji("❤️")
+              .setStyle(ButtonStyle.Link)
+              .setURL(`https://open.spotify.com/track/${activity.syncId}`)
+          )
         );
-
-        components.push(row);
       }
 
       return message.channel.send({
-        embeds: [embed],
+        embeds: [spotifyEmbed],
         components
       });
     }
@@ -302,131 +368,139 @@ client.on(Events.MessageCreate, async message => {
     // KISS / HUG / SEX
     if (["kiss", "hug", "sex"].includes(command)) {
       if (!target) {
-        return message.reply(
-          "Lütfen bir kullanıcı etiketle. Örnek: `.kiss @kişi`"
-        );
+        return message.reply("Lütfen bir kullanıcı etiketle. Örnek: `.kiss @kişi`");
       }
 
-      const channel = await client.channels.fetch(
-        ACTION_CHANNEL_ID
-      );
+      const channel = await getActionChannel();
 
-      if (!channel || !channel.isTextBased()) {
+      if (!channel) {
         return message.reply("İşlem kanalı bulunamadı.");
       }
 
-      let title;
-      let text;
+      const actionSettings = {
+        kiss: {
+          title: "1632  •  KISS",
+          text: `${message.author}  ${target} kişisine tatlı bir öpücük gönderdi. ❤️`,
+          gif: GIFS.kiss
+        },
+        hug: {
+          title: "1632  •  HUG",
+          text: `${message.author}  ${target} kişisine sımsıkı sarıldı. 🖤`,
+          gif: GIFS.hug
+        },
+        sex: {
+          title: "1632  •  FLÖRT",
+          text: `${message.author} ve ${target} arasında biraz flört var... ❤️‍🔥`,
+          gif: GIFS.sex
+        }
+      };
 
-      if (command === "kiss") {
-        title = "1632 • Öpücük";
-        text = `${message.author}, ${target} kişisine kocaman bir öpücük gönderdi! ♡`;
-      }
+      const selected = actionSettings[command];
+      const actionEmbed = makeEmbed(selected.title, selected.text);
 
-      if (command === "hug") {
-        title = "1632 • Sarılma";
-        text = `${message.author}, ${target} kişisine sımsıkı sarıldı!`;
-      }
+      actionEmbed.setThumbnail(target.user.displayAvatarURL());
+      addGif(actionEmbed, selected.gif);
 
-      if (command === "sex") {
-        title = "1632 • Flört";
-        text = `${message.author} ve ${target} arasında biraz flört var...`;
-      }
-
-      return channel.send({
-        embeds: [makeEmbed(title, text)]
-      });
+      return channel.send({ embeds: [actionEmbed] });
     }
 
     // TWEET
     if (command === "tweet") {
-      const content = args.join(" ");
+      const content = parts.join(" ");
 
       if (!content) {
-        return message.reply(
-          "Tweet mesajını yazmalısın. Örnek: `.tweet Merhaba!`"
-        );
+        return message.reply("Tweet metnini yaz. Örnek: `.tweet Merhaba dünya!`");
       }
 
-      const channel = await client.channels.fetch(
-        ACTION_CHANNEL_ID
-      );
+      const channel = await getActionChannel();
 
-      if (!channel || !channel.isTextBased()) {
+      if (!channel) {
         return message.reply("Tweet kanalı bulunamadı.");
       }
 
-      const embed = makeEmbed(
-        "1632 • Tweet",
-        `**${message.author.username}**\n\n${content}`
+      const tweetEmbed = makeEmbed(
+        "1632  •  TWEET",
+        `> ${content}`
       );
+
+      tweetEmbed.setAuthor({
+        name: message.author.username,
+        iconURL: message.author.displayAvatarURL()
+      });
 
       const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setCustomId("tweet_like")
-          .setLabel("Beğen • 0")
-          .setEmoji("♡")
+          .setLabel("BEĞEN • 0")
+          .setEmoji("❤️")
           .setStyle(ButtonStyle.Secondary)
       );
 
       const sent = await channel.send({
-        embeds: [embed],
+        embeds: [tweetEmbed],
         components: [row]
       });
 
       likes.set(sent.id, new Set());
 
-      return message.reply("Tweet'in paylaşıldı! ♡");
+      return message.reply("Tweet başarıyla paylaşıldı. ❤️");
     }
 
-    // İTİRAF PANELİ
+    // CONFESSION PANEL
     if (command === "itiraf") {
-      const channel = await client.channels.fetch(
-        CONFESSION_CHANNEL_ID
-      );
+      const channel = await client.channels.fetch(CONFESSION_CHANNEL_ID);
 
-      if (!channel || !channel.isTextBased()) {
+      if (!channel?.isTextBased()) {
         return message.reply("İtiraf kanalı bulunamadı.");
       }
 
-      const embed = makeEmbed(
-        "İtiraf Et! ♡",
-        "İtirafını paylaşmak için aşağıdaki butonlardan birini seçebilirsin.\n\n" +
-        "• **Açık İtiraf:** Kullanıcı adın görünür.\n" +
-        "• **Anonim İtiraf:** İsmin paylaşılmaz."
+      const confessionEmbed = makeEmbed(
+        "1632  •  CONFESSION",
+        [
+          "İçindekileri paylaşmak ister misin?",
+          "",
+          "♡ **Açık İtiraf**",
+          "Kullanıcı adın itirafla birlikte görünür.",
+          "",
+          "♡ **Anonim İtiraf**",
+          "İsmin mesajda gösterilmez."
+        ].join("\n")
       );
 
       const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setCustomId("confess_public")
-          .setLabel("Açık İtiraf")
+          .setLabel("AÇIK İTİRAF")
           .setStyle(ButtonStyle.Secondary),
-
         new ButtonBuilder()
           .setCustomId("confess_anonymous")
-          .setLabel("Anonim İtiraf")
-          .setStyle(ButtonStyle.Secondary)
+          .setLabel("ANONİM İTİRAF")
+          .setStyle(ButtonStyle.Danger)
       );
 
       await channel.send({
-        embeds: [embed],
+        embeds: [confessionEmbed],
         components: [row]
       });
 
-      return message.reply("İtiraf paneli gönderildi. ♡");
+      return message.reply("İtiraf paneli gönderildi. ❤️");
     }
 
     // JOIN / SES
     if (command === "join" || command === "ses") {
-      await connectVoice();
+      const ok = await connectVoice(message.guild.id);
 
       return message.reply(
-        "1632 ses kanalına katılmaya çalışıyor."
+        ok
+          ? "1632 ses kanalına bağlandı. ❤️"
+          : "Ses kanalına bağlanamadım. Kanal izinlerini kontrol et."
       );
     }
 
     // LEAVE
     if (command === "leave") {
+      manuallyLeft.add(message.guild.id);
+
       const connection = voiceConnections.get(message.guild.id);
 
       if (connection) {
@@ -434,64 +508,56 @@ client.on(Events.MessageCreate, async message => {
         connection.destroy();
       }
 
-      return message.reply(
-        "1632 ses kanalından ayrıldı."
-      );
+      return message.reply("1632 ses kanalından ayrıldı. 🖤");
     }
 
     // BAN
     if (command === "ban") {
-      if (
-        !message.member.permissions.has(
-          PermissionsBitField.Flags.BanMembers
-        )
-      ) {
-        return message.reply("Bu komut için yetkin yok.");
+      if (!message.member.permissions.has(PermissionsBitField.Flags.BanMembers)) {
+        return message.reply("Bu komut için Ban Members yetkin olmalı.");
       }
 
       if (!target) {
-        return message.reply("Bir kullanıcı etiketlemelisin.");
+        return message.reply("Yasaklamak için bir kullanıcı etiketle.");
       }
 
       if (!target.bannable) {
-        return message.reply("Bu kullanıcıyı yasaklayamıyorum.");
+        return message.reply("Bu kullanıcıyı yasaklayamıyorum. Rol sırasını kontrol et.");
       }
 
-      const reason = args.slice(1).join(" ") ||
-        "Sebep belirtilmedi.";
+      const reason = parts.slice(1).join(" ") || "Sebep belirtilmedi.";
 
       await target.ban({ reason });
 
-      return message.reply(
-        `${target.user.tag} sunucudan yasaklandı.`
-      );
+      return message.channel.send({
+        embeds: [
+          makeEmbed(
+            "1632  •  BAN",
+            `**Kullanıcı:** ${target.user.tag}\n**Yetkili:** ${message.author}\n**Sebep:** ${reason}`
+          )
+        ]
+      });
     }
 
     // MUTE
     if (command === "mute") {
-      if (
-        !message.member.permissions.has(
-          PermissionsBitField.Flags.ModerateMembers
-        )
-      ) {
-        return message.reply("Bu komut için yetkin yok.");
+      if (!message.member.permissions.has(PermissionsBitField.Flags.ModerateMembers)) {
+        return message.reply("Bu komut için Moderate Members yetkin olmalı.");
       }
 
       if (!target) {
-        return message.reply("Bir kullanıcı etiketlemelisin.");
+        return message.reply("Susturmak için bir kullanıcı etiketle.");
       }
 
       if (!target.moderatable) {
-        return message.reply("Bu kullanıcıyı susturamıyorum.");
+        return message.reply("Bu kullanıcıyı susturamıyorum. Rol sırasını kontrol et.");
       }
 
-      const durationText = args[1] || "10m";
+      const durationText = parts[1] || "10m";
       const match = durationText.match(/^(\d+)(s|m|h|d)$/i);
 
       if (!match) {
-        return message.reply(
-          "Süre örneği: `10m`, `1h`, `1d`"
-        );
+        return message.reply("Süre örneği: `10m`, `1h`, `1d`");
       }
 
       const amount = Number(match[1]);
@@ -506,57 +572,46 @@ client.on(Events.MessageCreate, async message => {
 
       const duration = amount * multipliers[unit];
 
-      if (
-        duration < 5000 ||
-        duration > 28 * 86400000
-      ) {
-        return message.reply(
-          "Mute süresi 5 saniye ile 28 gün arasında olmalı."
-        );
+      if (duration < 5000 || duration > 28 * 86400000) {
+        return message.reply("Mute süresi 5 saniye ile 28 gün arasında olmalı.");
       }
 
-      await target.timeout(
-        duration,
-        "1632 mute komutu"
-      );
+      await target.timeout(duration, "1632 mute komutu");
 
-      return message.reply(
-        `${target.user.tag} ${durationText} süreyle susturuldu.`
-      );
+      return message.channel.send({
+        embeds: [
+          makeEmbed(
+            "1632  •  MUTE",
+            `**Kullanıcı:** ${target.user.tag}\n**Süre:** ${durationText}\n**Yetkili:** ${message.author}`
+          )
+        ]
+      });
     }
 
   } catch (error) {
-    console.error(error);
-
-    return message.reply(
-      "Bir hata oluştu. Bot izinlerini kontrol et."
-    );
+    console.error("Komut hatası:", error);
+    return message.reply("Bir hata oluştu. Bot izinlerini ve kanal ayarlarını kontrol et.");
   }
 });
 
-// ==================================
-// BUTONLAR VE İTİRAF MODALLARI
-// ==================================
+// ==========================================
+// BUTTONS & CONFESSION MODALS
+// ==========================================
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
 
     // TWEET LIKE
-    if (
-      interaction.isButton() &&
-      interaction.customId === "tweet_like"
-    ) {
-      const messageId = interaction.message.id;
+    if (interaction.isButton() && interaction.customId === "tweet_like") {
+      const id = interaction.message.id;
 
-      if (!likes.has(messageId)) {
-        likes.set(messageId, new Set());
-      }
+      if (!likes.has(id)) likes.set(id, new Set());
 
-      const users = likes.get(messageId);
+      const users = likes.get(id);
 
       if (users.has(interaction.user.id)) {
         return interaction.reply({
-          content: "Bu tweet'i zaten beğendin.",
+          content: "Bu tweet'i zaten beğendin. ❤️",
           ephemeral: true
         });
       }
@@ -566,45 +621,35 @@ client.on(Events.InteractionCreate, async interaction => {
       const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setCustomId("tweet_like")
-          .setLabel(`Beğen • ${users.size}`)
-          .setEmoji("♡")
+          .setLabel(`BEĞEN • ${users.size}`)
+          .setEmoji("❤️")
           .setStyle(ButtonStyle.Secondary)
       );
 
-      await interaction.message.edit({
-        components: [row]
-      });
+      await interaction.message.edit({ components: [row] });
 
       return interaction.reply({
-        content: "Tweet'i beğendin. ♡",
+        content: "Tweet'i beğendin. ❤️",
         ephemeral: true
       });
     }
 
-    // İTİRAF BUTONLARI
+    // CONFESSION BUTTONS
     if (
       interaction.isButton() &&
-      [
-        "confess_public",
-        "confess_anonymous"
-      ].includes(interaction.customId)
+      ["confess_public", "confess_anonymous"].includes(interaction.customId)
     ) {
-      const anonymous =
-        interaction.customId === "confess_anonymous";
+      const anonymous = interaction.customId === "confess_anonymous";
 
       const modal = new ModalBuilder()
-        .setCustomId(
-          anonymous ? "modal_anonymous" : "modal_public"
-        )
-        .setTitle(
-          anonymous ? "Anonim İtiraf" : "Açık İtiraf"
-        );
+        .setCustomId(anonymous ? "modal_anonymous" : "modal_public")
+        .setTitle(anonymous ? "Anonim İtiraf" : "Açık İtiraf");
 
       const input = new TextInputBuilder()
         .setCustomId("confession_text")
         .setLabel("İtirafını yaz")
         .setStyle(TextInputStyle.Paragraph)
-        .setPlaceholder("İtirafını buraya yaz...")
+        .setPlaceholder("İçinden geçenleri buraya yaz...")
         .setMaxLength(1000)
         .setRequired(true);
 
@@ -615,54 +660,40 @@ client.on(Events.InteractionCreate, async interaction => {
       return interaction.showModal(modal);
     }
 
-    // İTİRAF GÖNDER
+    // CONFESSION SUBMIT
     if (
       interaction.isModalSubmit() &&
-      [
-        "modal_public",
-        "modal_anonymous"
-      ].includes(interaction.customId)
+      ["modal_anonymous", "modal_public"].includes(interaction.customId)
     ) {
-      const text =
-        interaction.fields.getTextInputValue(
-          "confession_text"
-        );
+      const text = interaction.fields.getTextInputValue("confession_text");
+      const anonymous = interaction.customId === "modal_anonymous";
 
-      const anonymous =
-        interaction.customId === "modal_anonymous";
+      const channel = await client.channels.fetch(CONFESSION_CHANNEL_ID);
 
-      const channel = await client.channels.fetch(
-        CONFESSION_CHANNEL_ID
-      );
-
-      if (!channel || !channel.isTextBased()) {
+      if (!channel?.isTextBased()) {
         return interaction.reply({
           content: "İtiraf kanalı bulunamadı.",
           ephemeral: true
         });
       }
 
-      const embed = makeEmbed(
-        anonymous ? "Anonim İtiraf" : "Açık İtiraf",
-        `${anonymous ? "**Anonim kullanıcı**" : `**${interaction.user.username}**`}\n\n${text}`
+      const confession = makeEmbed(
+        anonymous ? "1632  •  ANONİM İTİRAF" : "1632  •  AÇIK İTİRAF",
+        `${anonymous ? "**Anonim kullanıcı**" : `**${interaction.user.username}**`}\n\n> ${text}`
       );
 
-      await channel.send({ embeds: [embed] });
+      await channel.send({ embeds: [confession] });
 
       return interaction.reply({
-        content: "İtirafın gönderildi. ♡",
+        content: "İtirafın gönderildi. ❤️",
         ephemeral: true
       });
     }
 
   } catch (error) {
-    console.error(error);
+    console.error("Interaction hatası:", error);
 
-    if (
-      interaction.isRepliable() &&
-      !interaction.replied &&
-      !interaction.deferred
-    ) {
+    if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
       await interaction.reply({
         content: "Bir hata oluştu.",
         ephemeral: true
@@ -671,14 +702,12 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 });
 
-// ==================================
-// BOTU BAŞLAT
-// ==================================
+// ==========================================
+// START BOT
+// ==========================================
 
 if (!TOKEN) {
-  console.error(
-    "DISCORD_TOKEN ortam değişkeni bulunamadı!"
-  );
+  console.error("DISCORD_TOKEN ortam değişkeni bulunamadı!");
 } else {
   client.login(TOKEN);
 }
