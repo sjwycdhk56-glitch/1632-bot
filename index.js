@@ -106,6 +106,36 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4) {
   }
 }
 
+function wrapCenteredLines(ctx, text, maxWidth, maxLines = 4) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let current = "";
+
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+      if (lines.length === maxLines) break;
+    } else {
+      current = test;
+    }
+  }
+
+  if (lines.length < maxLines && current) {
+    lines.push(current);
+  }
+
+  if (lines.length === maxLines && words.length > 0) {
+    const joined = lines.join(" ");
+    if (joined.length < text.trim().length) {
+      lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, Math.max(0, lines[maxLines - 1].length - 3))}...`;
+    }
+  }
+
+  return lines;
+}
+
 async function drawCircularImage(ctx, url, x, y, size, borderColor = null, borderWidth = 2.5) {
   ctx.save();
   ctx.beginPath();
@@ -126,6 +156,29 @@ async function drawCircularImage(ctx, url, x, y, size, borderColor = null, borde
     ctx.save();
     ctx.beginPath();
     ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+    ctx.lineWidth = borderWidth;
+    ctx.strokeStyle = borderColor;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+async function drawRoundedImage(ctx, url, x, y, w, h, radius, borderColor = null, borderWidth = 2) {
+  ctx.save();
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.clip();
+  try {
+    const img = await loadImage(url);
+    ctx.drawImage(img, x, y, w, h);
+  } catch {
+    ctx.fillStyle = "#1b1622";
+    ctx.fillRect(x, y, w, h);
+  }
+  ctx.restore();
+
+  if (borderColor) {
+    ctx.save();
+    roundRect(ctx, x, y, w, h, radius);
     ctx.lineWidth = borderWidth;
     ctx.strokeStyle = borderColor;
     ctx.stroke();
@@ -791,120 +844,150 @@ async function publishTweet(channel, author, content) {
   });
 }
 
-async function createConfessionPanelCard(guildName = "1632") {
-  const width = 760;
-  const height = 270;
+async function createConfessionPanelCard() {
+  const width = 820;
+  const height = 390;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  ctx.fillStyle = "#08090c";
+  ctx.fillStyle = "#08080a";
   ctx.fillRect(0, 0, width, height);
 
-  roundRect(ctx, 12, 12, width - 24, height - 24, 24);
-  ctx.fillStyle = "#0d0f14";
+  roundRect(ctx, 18, 18, width - 36, height - 36, 26);
+  ctx.fillStyle = "#111215";
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "#262c38";
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#2b2d33";
   ctx.stroke();
 
   ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 36px sans-serif";
+  ctx.fillText("♡ İtiraf Et!", 52, 86);
+
+  ctx.fillStyle = "#e6e8ed";
   ctx.font = "bold 25px sans-serif";
-  ctx.fillText(`${guildName.toUpperCase()}  |  İtiraf Paneli`, 36, 56);
+  ctx.fillText("› İtirafını paylaşmak için aşağıdaki butonları", 52, 146);
+  ctx.fillText("kullanabilirsin!", 82, 180);
 
-  ctx.fillStyle = "#e7e9ea";
-  ctx.font = "bold 20px sans-serif";
-  ctx.fillText("Anonim veya Açık İtiraf", 36, 98);
-
-  ctx.fillStyle = "#b8c0cc";
-  ctx.font = "19px sans-serif";
-  ctx.fillText("Anonim butonla kimliğin gizli paylaşılır.", 36, 130);
-  ctx.fillText("Açık butonla kullanıcı adınla görünür.", 36, 160);
-
-  ctx.strokeStyle = "#1d222b";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(36, 196);
-  ctx.lineTo(width - 36, 196);
-  ctx.stroke();
-
-  ctx.fillStyle = "#71767b";
-  ctx.font = "17px sans-serif";
-  ctx.fillText("Aşağıdaki butonlardan birini seçerek itirafını yazabilirsin.", 36, 228);
-
-  ctx.fillStyle = "#ec4899";
-  ctx.font = "bold 42px sans-serif";
-  ctx.fillText("✦", width - 96, 86);
+  ctx.fillStyle = "#d4d7de";
+  ctx.font = "22px sans-serif";
+  ctx.fillText("• Açık itiraf'ta gönderdiğin itirafın herkes tarafından", 64, 246);
+  ctx.fillText("senin tarafından yazıldığını görebilir, Anonim itiraf'ta", 88, 280);
+  ctx.fillText("ise yazdığın itiraf tamamen gizli kalır.", 88, 314);
 
   return canvas.toBuffer("image/png");
 }
 
-async function createConfessionCard(author, content, isAnonymous, confessionNo, likesCount = 0) {
+async function createConfessionCard(author, content, isAnonymous, confessionNo) {
   const width = 820;
-  const height = 270;
+  const height = 430;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  ctx.fillStyle = "#060607";
+  ctx.fillStyle = "#050507";
   ctx.fillRect(0, 0, width, height);
 
-  const avatarSize = 54;
-  const avatarX = 48;
-  const avatarY = 38;
-  const contentX = 122;
+  const cardX = 24;
+  const cardY = 24;
+  const cardW = width - 48;
+  const cardH = height - 48;
+
+  const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+  cardGrad.addColorStop(0, "#140f1c");
+  cardGrad.addColorStop(0.5, "#191322");
+  cardGrad.addColorStop(1, "#0d0a12");
+
+  roundRect(ctx, cardX, cardY, cardW, cardH, 24);
+  ctx.fillStyle = cardGrad;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#312442";
+  ctx.stroke();
+
+  const headerY = cardY + 26;
+  const avSize = 62;
+  const leftAvX = cardX + 34;
 
   if (isAnonymous) {
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2);
-    ctx.fillStyle = "#161922";
+    roundRect(ctx, leftAvX, headerY, avSize, avSize, 14);
+    ctx.fillStyle = "#221930";
     ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "#31384a";
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#563f75";
     ctx.stroke();
     ctx.restore();
 
-    ctx.fillStyle = "#e5e7eb";
-    ctx.font = "bold 24px sans-serif";
-    ctx.fillText("?", avatarX + 20, avatarY + 36);
+    ctx.fillStyle = "#f3e8ff";
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText("?", leftAvX + 22, headerY + 41);
 
-    ctx.fillStyle = "#f3f4f6";
-    ctx.font = "bold 23px sans-serif";
-    ctx.fillText(`Anonim İtiraf #${confessionNo}`, contentX, 58);
-
-    ctx.fillStyle = "#71767b";
-    ctx.font = "19px sans-serif";
-    ctx.fillText("@anonim", contentX, 85);
+    ctx.fillStyle = "#f5f3ff";
+    ctx.font = "bold 22px sans-serif";
+    ctx.fillText(`ANONİM #${confessionNo}`, leftAvX + avSize + 18, headerY + 39);
   } else {
-    await drawCircularImage(
+    await drawRoundedImage(
       ctx,
       author.displayAvatarURL({ extension: "png", size: 256 }),
-      avatarX,
-      avatarY,
-      avatarSize,
-      null
+      leftAvX,
+      headerY,
+      avSize,
+      avSize,
+      14,
+      "#6b4e8c",
+      2
     );
 
-    ctx.fillStyle = "#f3f4f6";
-    ctx.font = "bold 23px sans-serif";
-    ctx.fillText(`${author.globalName || author.username} • #${confessionNo}`, contentX, 58);
-
-    ctx.fillStyle = "#71767b";
-    ctx.font = "19px sans-serif";
-    ctx.fillText(`@${author.username} (Açık İtiraf)`, contentX, 85);
+    const nameText = (author.globalName || author.username || "ÜYE").toUpperCase();
+    ctx.fillStyle = "#f5f3ff";
+    ctx.font = "bold 22px sans-serif";
+    ctx.fillText(nameText.slice(0, 22), leftAvX + avSize + 18, headerY + 39);
   }
 
-  ctx.fillStyle = "#4b5058";
-  ctx.font = "bold 22px sans-serif";
-  ctx.fillText("•••", width - 62, 52);
+  const badgeText = isAnonymous ? "ANONİM" : "AÇIK İTİRAF";
+  ctx.fillStyle = "#e9e5f2";
+  ctx.font = "bold 24px sans-serif";
+  const badgeW = ctx.measureText(badgeText).width;
+  const rightAvX = cardX + cardW - 34 - avSize;
+  ctx.fillText(badgeText, rightAvX - badgeW - 18, headerY + 40);
 
-  ctx.fillStyle = "#e7e9ea";
-  ctx.font = "bold 22px sans-serif";
-  wrapText(ctx, content, contentX, 134, width - contentX - 48, 30, 2);
+  await drawRoundedImage(
+    ctx,
+    client.user.displayAvatarURL({ extension: "png", size: 256 }),
+    rightAvX,
+    headerY,
+    avSize,
+    avSize,
+    14,
+    "#4b3763",
+    2
+  );
 
-  const statsY = 228;
-  ctx.fillStyle = likesCount > 0 ? "#f91880" : "#71767b";
-  ctx.font = "19px sans-serif";
-  ctx.fillText(`♥ ${likesCount} Beğeni`, contentX, statsY);
+  const boxX = cardX + 34;
+  const boxY = headerY + avSize + 24;
+  const boxW = cardW - 68;
+  const boxH = cardY + cardH - boxY - 28;
+
+  roundRect(ctx, boxX, boxY, boxW, boxH, 18);
+  ctx.fillStyle = "#0e0d12";
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#262230";
+  ctx.stroke();
+
+  ctx.fillStyle = "#f4f4f6";
+  ctx.font = "bold 27px sans-serif";
+  ctx.textAlign = "center";
+  const lines = wrapCenteredLines(ctx, content, boxW - 56, 4);
+  const lineHeight = 36;
+  const totalTextH = lines.length * lineHeight;
+  let textY = boxY + boxH / 2 - totalTextH / 2 + 24;
+
+  for (const line of lines) {
+    ctx.fillText(line, boxX + boxW / 2, textY);
+    textY += lineHeight;
+  }
+  ctx.textAlign = "start";
 
   return canvas.toBuffer("image/png");
 }
@@ -921,7 +1004,7 @@ function buildConfessionButtons(confessionId, likesCount) {
 async function publishConfession(channel, author, content, isAnonymous) {
   confessionCounter += 1;
   const number = confessionCounter;
-  const buf = await createConfessionCard(author, content, isAnonymous, number, 0);
+  const buf = await createConfessionCard(author, content, isAnonymous, number);
   const sent = await channel.send({
     files: [new AttachmentBuilder(buf, { name: "confession.png" })]
   });
@@ -1081,22 +1164,81 @@ client.on("messageCreate", async (message) => {
   const mentions = [...message.mentions.users.values()];
   const target = message.mentions.members.first();
 
+  // NUKE: .nuke
+  if (command === "nuke") {
+    if (!message.member.permissions.has(PermissionsBitField.Flags.ManageMessages)) {
+      return message.reply("Bu komutu kullanmak için **Mesajları Yönet** yetkin yok.");
+    }
+
+    try {
+      let deletedCount = 0;
+      let hasOlderMessages = false;
+
+      while (true) {
+        const fetched = await message.channel.messages.fetch({ limit: 100 });
+        if (!fetched.size) break;
+
+        const twoWeeksAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
+        const bulkable = fetched.filter(m => m.createdTimestamp > twoWeeksAgo);
+        const older = fetched.filter(m => m.createdTimestamp <= twoWeeksAgo);
+
+        if (bulkable.size > 0) {
+          const deleted = await message.channel.bulkDelete(bulkable, true);
+          deletedCount += deleted.size;
+        }
+
+        if (older.size > 0) {
+          for (const [, oldMsg] of older) {
+            const ok = await oldMsg.delete().then(() => true).catch(() => false);
+            if (ok) {
+              deletedCount++;
+            } else {
+              hasOlderMessages = true;
+            }
+          }
+        }
+
+        if (bulkable.size < 2 && hasOlderMessages) break;
+        if (fetched.size < 100) break;
+      }
+
+      if (hasOlderMessages && message.channel.clone) {
+        const cloned = await message.channel.clone({
+          reason: `Nuke komutu (${message.author.tag})`
+        });
+        await message.channel.delete().catch(() => {});
+        const infoMsg = await cloned.send(`Sohbet tamamen temizlendi. (${message.author.username})`);
+        setTimeout(() => infoMsg.delete().catch(() => {}), 5000);
+        return;
+      }
+
+      const doneMsg = await message.channel.send(
+        `Sohbet temizlendi. (**${deletedCount}** mesaj silindi)`
+      );
+      setTimeout(() => doneMsg.delete().catch(() => {}), 5000);
+      return;
+    } catch (err) {
+      console.error("Nuke error:", err);
+      return message.reply("Sohbet temizlenirken bir hata oluştu.");
+    }
+  }
+
   // İTİRAF PANELİ: .itirafpanel
   if (command === "itirafpanel") {
     const targetChannel = CONFESSION_CHANNEL_ID
       ? await client.channels.fetch(CONFESSION_CHANNEL_ID).catch(() => message.channel)
       : message.channel;
 
-    const panelBuf = await createConfessionPanelCard(message.guild.name);
+    const panelBuf = await createConfessionPanelCard();
     const panelRow = new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId("open_anon_confession_modal")
-        .setLabel("Anonim İtiraf")
-        .setStyle(ButtonStyle.Secondary),
       new ButtonBuilder()
         .setCustomId("open_public_confession_modal")
         .setLabel("Açık İtiraf")
-        .setStyle(ButtonStyle.Primary)
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId("open_anon_confession_modal")
+        .setLabel("Anonim İtiraf")
+        .setStyle(ButtonStyle.Secondary)
     );
 
     return targetChannel.send({
@@ -1304,7 +1446,15 @@ client.on("messageCreate", async (message) => {
     }
 
     if (!user2) {
-      return message.reply("Kimi ship'lemek istiyorsun? En az birini etiketle!");
+      await message.guild.members.fetch().catch(() => {});
+      const candidates = message.guild.members.cache.filter(
+        m => !m.user.bot && m.id !== user1.id
+      );
+      if (!candidates.size) {
+        return message.reply("Sunucuda ship'lenecek başka üye bulunamadı.");
+      }
+      const arr = [...candidates.values()];
+      user2 = arr[Math.floor(Math.random() * arr.length)].user;
     }
 
     const score = getShipScore(user1.id, user2.id);
@@ -1368,7 +1518,7 @@ client.on("messageCreate", async (message) => {
       title: "1632 Menü",
       lines: [
         ".kiss • .hug • .sex • .slap • .pat • .cuddle • .miyavla • .join • .leave",
-        ".ban • .kick • .mute • .ship • .profile • .tweet • .itirafpanel • .spo"
+        ".ban • .kick • .mute • .nuke • .ship • .profile • .itirafpanel • .spo"
       ],
       leftAvatar: client.user.displayAvatarURL({ extension: "png", size: 256 }),
       footer: "1632",
@@ -1696,16 +1846,7 @@ client.on("interactionCreate", async (interaction) => {
       conf.likes.add(interaction.user.id);
     }
 
-    const updatedBuf = await createConfessionCard(
-      conf.author,
-      conf.content,
-      conf.isAnonymous,
-      conf.number,
-      conf.likes.size
-    );
-
     return interaction.update({
-      files: [new AttachmentBuilder(updatedBuf, { name: "confession.png" })],
       components: [buildConfessionButtons(confessionId, conf.likes.size)]
     });
   }
