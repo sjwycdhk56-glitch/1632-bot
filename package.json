@@ -1,14 +1,15 @@
 
 {
   "name": "1632-bot",
-  "version": "1.0.0",
-  "description": "1632 Black Burgundy Discord Bot",
+  "version": "2.0.0",
+  "description": "1632 Discord Bot",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
     "discord.js": "^14.19.3",
-    "@discordjs/voice": "^0.18.0"
+    "@discordjs/voice": "^0.18.0",
+    "@napi-rs/canvas": "^0.1.70"
   }
 }
