@@ -8,6 +8,8 @@ const PREFIX = '.';
 const TWEET = '1580240655001587923';
 const ITIRAF = '1580971790145032223';
 const SES = '1577673252040478851';
+const TWEET_PANEL = '1581761549045866691';
+const ITIRAF_PANEL = '1581762478658945145';
 const RENK = 0x14213d;
 const GIF = { kiss: process.env.GIF_KISS, hug: process.env.GIF_HUG, sex: process.env.GIF_SEX, miyav: process.env.GIF_MIYAV };
 const P = D.PermissionFlagsBits;
@@ -41,11 +43,19 @@ const modal = (id, baslik, max) => new D.ModalBuilder().setCustomId(id).setTitle
   satir(new D.TextInputBuilder().setCustomId('metin').setLabel('Metnin').setStyle(D.TextInputStyle.Paragraph).setMaxLength(max).setRequired(true)));
 
 /* ---------- Çizim ---------- */
-function tuval(w, h) {
-  const c = createCanvas(w, h), x = c.getContext('2d');
-  x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
-  kutu(x, 20, 20, w - 40, h - 40, '#0a0f1f');
-  yaz(x, '1 6 3 2', 45, h - 40, 16, '#9aa3b8');
+async function kart(h, sagYazi, sagAvatar) {
+  const c = createCanvas(800, h), x = c.getContext('2d');
+  const g = x.createRadialGradient(400, 0, 20, 400, 0, Math.max(650, h));
+  g.addColorStop(0, '#1b2850'); g.addColorStop(0.6, '#0a0e1d'); g.addColorStop(1, '#040509');
+  kutu(x, 0, 0, 800, h, g, 28);
+  x.strokeStyle = '#222c52'; x.lineWidth = 2; x.beginPath(); x.roundRect(1, 1, 798, h - 2, 28); x.stroke();
+  await resim(x, avatar(client.user), 45, 35, 64, 14);
+  yaz(x, '1 6 3 2', 128, 77, 28, '#fff', true);
+  x.textAlign = 'right';
+  yaz(x, sagYazi, sagAvatar ? 675 : 755, 76, 26, '#fff', true, 340);
+  x.textAlign = 'left';
+  if (sagAvatar) await resim(x, sagAvatar, 691, 35, 64, 14);
+  kutu(x, 45, 130, 710, h - 175, '#111216');
   return [c, x];
 }
 function kutu(x, a, b, w, h, renk, r = 18) {
@@ -84,31 +94,25 @@ const avatar = (u) => u.displayAvatarURL({ extension: 'png', size: 256 });
 const dosya = (c, ad) => new D.AttachmentBuilder(c.toBuffer('image/png'), { name: ad });
 
 async function tweetKarti(t) {
-  const s = satirlar(t.text, 700, 30);
-  const h = 300 + s.length * 42;
-  const [c, x] = tuval(800, h);
-  await resim(x, t.avatar, 45, 45, 80);
-  yaz(x, t.name, 145, 80, 28, '#fff', true, 600);
-  yaz(x, '@' + t.username, 145, 115, 22, '#9aa3b8');
-  s.forEach((l, i) => yaz(x, l, 45, 180 + i * 42, 30));
-  yaz(x, new Date(t.at).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }), 45, h - 115, 18, '#9aa3b8');
-  yaz(x, `♥ ${t.likes.length} Beğeni      ${t.comments.length} Yorum`, 45, h - 75, 22);
+  const s = satirlar(t.text, 650, 30);
+  const h = Math.max(500, 340 + s.length * 42);
+  const [c, x] = await kart(h, '@' + t.username, t.avatar);
+  x.textAlign = 'center';
+  s.forEach((l, i) => yaz(x, l, 400, 130 + (h - 260 - s.length * 42) / 2 + 40 + i * 42, 30, '#fff', true));
+  const tarih = new Date(t.at).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' });
+  yaz(x, `${tarih}  •  ♥ ${t.likes.length} Beğeni  •  ${t.comments.length} Yorum`, 400, h - 75, 19, '#b9c0d6', false, 670);
   return dosya(c, 'tweet.png');
 }
 const tweetButonlari = () => satir(buton('tw_like', '❤️ Beğen'), buton('tw_com', '💬 Yorum Yap'), buton('tw_view', '👁 Yorumları Gör'));
 
 async function itirafKarti(metin, uye) {
-  const s = satirlar(metin, 660, 28);
-  const h = Math.max(450, 260 + s.length * 40);
-  const [c, x] = tuval(800, h);
-  yaz(x, 'İTİRAF', 45, 80, 30, '#fff', true);
-  x.textAlign = 'right';
-  yaz(x, uye ? uye.displayName : 'Anonim Kullanıcı', 675, 80, 24, '#fff', true, 420);
-  x.textAlign = 'left';
-  await resim(x, uye && avatar(uye), 695, 40, 60, 14);
-  kutu(x, 45, 125, 710, h - 200, '#131a30');
+  const s = satirlar(metin, 650, 28);
+  const h = Math.max(470, 260 + s.length * 40);
+  const [c, x] = await kart(h, uye ? uye.displayName : '', uye && avatar(uye));
+  if (!uye) await resim(x, null, 691, 35, 64, 14);
+  if (!uye) x.textAlign = 'right', yaz(x, 'Anonim Kullanıcı', 675, 76, 26, '#fff', true);
   x.textAlign = 'center';
-  s.forEach((l, i) => yaz(x, l, 400, 125 + (h - 200 - s.length * 40) / 2 + 30 + i * 40, 28));
+  s.forEach((l, i) => yaz(x, l, 400, 130 + (h - 175 - s.length * 40) / 2 + 30 + i * 40, 28, '#fff', true));
   return dosya(c, 'itiraf.png');
 }
 
@@ -180,7 +184,7 @@ const komut = {
 
   kiss: (m) => gifKomutu(m, 'kiss', 'Bir öpücük geldi 💋', '@ adlı kullanıcıyı öptü.'),
   hug: (m) => gifKomutu(m, 'hug', 'Sımsıkı sarılma 🤍', '@ adlı kullanıcıya sarıldı.'),
-  sex: (m) => gifKomutu(m, 'sex', 'Flörtöz bir göz kırpma 😏', '@ adlı kullanıcıya göz kırptı.'),
+  sex: (m) => gifKomutu(m, 'sex', 'Serdar yavaş!', '@ adlı kullanıcıya göz kırptı. 😏'),
   miyav: (m) => {
     const e = embed('Miyav!', 'Miyav miyav!');
     if (GIF.miyav) e.setImage(GIF.miyav);
@@ -195,17 +199,15 @@ const komut = {
     }
     if (!u) return cevap(m, 'Ship', 'Uygun kimse bulunamadı.');
     const yuzde = Number(BigInt(m.author.id) % 997n + BigInt(u.id) % 997n) % 101;
-    const [c, x] = tuval(800, 430);
+    const [c, x] = await kart(520, 'Uyum Ölçer');
     x.textAlign = 'center';
-    yaz(x, 'Uyum Ölçer', 400, 75, 32, '#fff', true);
-    await resim(x, avatar(m.member), 80, 110, 180);
-    await resim(x, avatar(u), 540, 110, 180);
-    yaz(x, '♥', 400, 195, 80);
-    yaz(x, `%${yuzde}`, 400, 260, 48, '#fff', true);
-    yaz(x, m.member.displayName, 170, 325, 22, '#fff', false, 250);
-    yaz(x, u.displayName, 630, 325, 22, '#fff', false, 250);
-    kutu(x, 80, 350, 640, 16, '#1d2745', 8);
-    if (yuzde) kutu(x, 80, 350, 6.4 * yuzde, 16, '#fff', 8);
+    await resim(x, avatar(m.member), 90, 175, 180, 40);
+    await resim(x, avatar(u), 530, 175, 180, 40);
+    yaz(x, '♥', 400, 260, 80);
+    yaz(x, `%${yuzde}`, 400, 330, 52, '#fff', true);
+    kutu(x, 90, 390, 620, 12, '#27305a', 6);
+    if (yuzde) kutu(x, 90, 390, 6.2 * yuzde, 12, '#fff', 6);
+    yaz(x, `${m.member.displayName} & ${u.displayName}`, 400, 445, 24, '#fff', true, 640);
     return m.reply({ embeds: [embed('Ship', `${m.author} 🤍 ${u}`).setImage('attachment://ship.png')], files: [dosya(c, 'ship.png')] });
   },
 
@@ -213,20 +215,18 @@ const komut = {
     const u = hedef(m) || m.member;
     const a = u.presence?.activities.find((k) => k.name === 'Spotify' && k.type === D.ActivityType.Listening);
     if (!a) return cevap(m, 'Spotify', `${u} şu an Spotify dinlemiyor veya etkinliği gizli.`);
-    const [c, x] = tuval(800, 440);
-    yaz(x, 'Şu an dinliyor', 45, 75, 30, '#fff', true);
-    yaz(x, u.displayName, 45, 115, 22, '#9aa3b8', false, 700);
-    await resim(x, a.assets?.largeImageURL({ extension: 'png' }), 45, 140, 200, 14);
-    yaz(x, a.details || '-', 275, 190, 32, '#fff', true, 480);
-    yaz(x, a.state || '-', 275, 240, 24, '#c5cbe0', false, 480);
-    yaz(x, a.assets?.largeText || '', 275, 280, 20, '#9aa3b8', false, 480);
+    const [c, x] = await kart(480, u.displayName, avatar(u));
+    await resim(x, a.assets?.largeImageURL({ extension: 'png' }), 70, 155, 200, 18);
+    yaz(x, a.details || '-', 300, 215, 32, '#fff', true, 430);
+    yaz(x, a.state || '-', 300, 265, 24, '#b9c0d6', false, 430);
+    yaz(x, a.assets?.largeText || '', 300, 305, 20, '#b9c0d6', false, 430);
     const bas = a.timestamps?.start?.getTime(), son = a.timestamps?.end?.getTime();
     if (bas && son) {
       const sure = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
       const gecen = Math.max(0, Math.min(Date.now() - bas, son - bas));
-      kutu(x, 45, 365, 710, 8, '#1d2745', 4);
-      kutu(x, 45, 365, Math.max(8, 710 * gecen / (son - bas)), 8, '#fff', 4);
-      yaz(x, `${sure(gecen)} / ${sure(son - bas)}`, 620, 400, 18, '#9aa3b8');
+      kutu(x, 70, 385, 660, 8, '#27305a', 4);
+      kutu(x, 70, 385, Math.max(8, 660 * gecen / (son - bas)), 8, '#fff', 4);
+      yaz(x, `${sure(gecen)} / ${sure(son - bas)}`, 610, 420, 18, '#b9c0d6');
     }
     const o = { embeds: [embed().setImage('attachment://spo.png')], files: [dosya(c, 'spo.png')] };
     if (a.syncId) o.components = [satir(new D.ButtonBuilder().setLabel('Spotify’da Aç').setStyle(D.ButtonStyle.Link).setURL(`https://open.spotify.com/track/${a.syncId}`))];
@@ -282,8 +282,8 @@ const komut = {
     setTimeout(() => bilgi.delete().catch(() => {}), 5000);
   },
 
-  tweetpanel: (m) => panel(m, TWEET, 'Tweet At', 'En fazla 280 karakter.', satir(buton('tw_new', 'TWEET AT'))),
-  itirafpanel: (m) => panel(m, ITIRAF, '🤍 İtiraf Et', 'Açık itirafta adın görünür, anonim itirafta adın gizli kalır.', satir(buton('it_acik', 'AÇIK İTİRAF'), buton('it_anonim', 'ANONİM İTİRAF'))),
+  tweetpanel: (m) => panel(m, TWEET_PANEL, 'Tweet At', 'En fazla 280 karakter.', satir(buton('tw_new', 'TWEET AT'))),
+  itirafpanel: (m) => panel(m, ITIRAF_PANEL, '🤍 İtiraf Et', 'Açık itirafta adın görünür, anonim itirafta adın gizli kalır.', satir(buton('it_acik', 'AÇIK İTİRAF'), buton('it_anonim', 'ANONİM İTİRAF'))),
 
   async join(m) {
     elleCikti = false;
