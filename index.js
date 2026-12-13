@@ -3,6 +3,8 @@ const D = require('discord.js');
 const V = require('@discordjs/voice');
 const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
 const { MongoClient } = require('mongodb');
+const sharp = require('sharp');
+const { GIFEncoder, quantize, applyPalette } = require('gifenc');
 
 const PREFIX = '.';
 const TWEET = '1580240655001587923';
@@ -116,6 +118,48 @@ async function itirafKarti(metin, uye) {
   return dosya(c, 'itiraf.png');
 }
 
+// Tasarımdaki kart + içinde hareketli GIF
+async function gifKart(url, baslik, metin, uye) {
+  const [c, x] = await kart(640, uye.displayName, avatar(uye));
+  x.textAlign = 'center';
+  yaz(x, baslik, 400, 180, 30, '#fff', true, 660);
+  yaz(x, metin, 400, 220, 22, '#b9c0d6', false, 660);
+  if (!url) return dosya(c, 'kart.png');
+  try {
+    const yanit = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!yanit.ok) throw new Error(`GIF indirilemedi (${yanit.status})`);
+    const veri = Buffer.from(await yanit.arrayBuffer());
+    const bilgi = await sharp(veri, { animated: true }).metadata();
+    const adet = bilgi.pages || 1;
+    const { data, info } = await sharp(veri, { animated: true })
+      .resize({ width: 660, height: 330, fit: 'inside' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const g = info.width, y = info.height / adet;
+    const kare = createCanvas(g, y), kx = kare.getContext('2d');
+    const cikti = createCanvas(600, 480), ox = cikti.getContext('2d');
+    const oran = Math.min(660 / g, 330 / y);
+    const gif = GIFEncoder();
+    const atla = Math.ceil(adet / 30);
+    for (let n = 0; n < adet; n += atla) {
+      const resimVerisi = kx.createImageData(g, y);
+      resimVerisi.data.set(data.subarray(n * g * y * 4, (n + 1) * g * y * 4));
+      kx.putImageData(resimVerisi, 0, 0);
+      x.fillStyle = '#111216'; x.fillRect(70, 245, 660, 330);
+      x.drawImage(kare, 400 - g * oran / 2, 410 - y * oran / 2, g * oran, y * oran);
+      ox.drawImage(c, 0, 0, 600, 480);
+      const pikseller = ox.getImageData(0, 0, 600, 480).data;
+      const palet = quantize(pikseller, 256);
+      gif.writeFrame(applyPalette(pikseller, palet), 600, 480, { palette: palet, delay: (bilgi.delay?.[n] || 100) * atla });
+      await new Promise((r) => setImmediate(r));
+    }
+    gif.finish();
+    return new D.AttachmentBuilder(Buffer.from(gif.bytes()), { name: 'kart.gif' });
+  } catch (e) {
+    console.error('GIF hatası:', e.message);
+    yaz(x, 'GIF yüklenemedi', 400, 420, 22, '#b9c0d6');
+    return dosya(c, 'kart.png');
+  }
+}
+
 /* ---------- Ses ---------- */
 let elleCikti = false, baglaniyor = false, zamanlayici = null;
 function tekrarDene() {
@@ -163,9 +207,9 @@ const ustunMu = (m, u) => m.guild.ownerId === m.author.id || m.member.roles.high
 async function gifKomutu(m, tur, baslik, metin) {
   const u = hedef(m);
   if (!u) return cevap(m, 'Eksik', 'Birini etiketlemelisin.');
-  const e = embed(baslik, `${m.author} ${metin.replace('@', `${u}`)}`);
-  if (GIF[tur]) e.setImage(GIF[tur]);
-  return m.reply({ embeds: [e] });
+  await m.channel.sendTyping().catch(() => {});
+  const yazi = `${m.member.displayName}, ${metin.replace('@', u.displayName)}`;
+  return m.reply({ files: [await gifKart(GIF[tur], baslik, yazi, m.member)] });
 }
 
 async function panel(m, kanal, baslik, metin, butonlar) {
@@ -182,14 +226,10 @@ const komut = {
     { name: 'İtiraf Sistemi', value: '`.itirafpanel`' },
     { name: 'Ses Komutları', value: '`.join` `.ses` `.leave`' })] }),
 
-  kiss: (m) => gifKomutu(m, 'kiss', 'Bir öpücük geldi 💋', '@ adlı kullanıcıyı öptü.'),
-  hug: (m) => gifKomutu(m, 'hug', 'Sımsıkı sarılma 🤍', '@ adlı kullanıcıya sarıldı.'),
-  sex: (m) => gifKomutu(m, 'sex', 'Serdar yavaş!', '@ adlı kullanıcıya göz kırptı. 😏'),
-  miyav: (m) => {
-    const e = embed('Miyav!', 'Miyav miyav!');
-    if (GIF.miyav) e.setImage(GIF.miyav);
-    return m.reply({ embeds: [e] });
-  },
+  kiss: (m) => gifKomutu(m, 'kiss', 'Bir öpücük geldi', '@ adlı kullanıcıyı öptü.'),
+  hug: (m) => gifKomutu(m, 'hug', 'Sımsıkı sarılma', '@ adlı kullanıcıya sarıldı.'),
+  sex: (m) => gifKomutu(m, 'sex', 'Serdar yavaş!', '@ adlı kullanıcıya göz kırptı.'),
+  miyav: async (m) => m.reply({ files: [await gifKart(GIF.miyav, 'Miyav!', 'Miyav miyav!', m.member)] }),
 
   async ship(m) {
     let u = hedef(m);
@@ -208,7 +248,7 @@ const komut = {
     kutu(x, 90, 390, 620, 12, '#27305a', 6);
     if (yuzde) kutu(x, 90, 390, 6.2 * yuzde, 12, '#fff', 6);
     yaz(x, `${m.member.displayName} & ${u.displayName}`, 400, 445, 24, '#fff', true, 640);
-    return m.reply({ embeds: [embed('Ship', `${m.author} 🤍 ${u}`).setImage('attachment://ship.png')], files: [dosya(c, 'ship.png')] });
+    return m.reply({ files: [dosya(c, 'ship.png')] });
   },
 
   async spo(m) {
@@ -228,7 +268,7 @@ const komut = {
       kutu(x, 70, 385, Math.max(8, 660 * gecen / (son - bas)), 8, '#fff', 4);
       yaz(x, `${sure(gecen)} / ${sure(son - bas)}`, 610, 420, 18, '#b9c0d6');
     }
-    const o = { embeds: [embed().setImage('attachment://spo.png')], files: [dosya(c, 'spo.png')] };
+    const o = { files: [dosya(c, 'spo.png')] };
     if (a.syncId) o.components = [satir(new D.ButtonBuilder().setLabel('Spotify’da Aç').setStyle(D.ButtonStyle.Link).setURL(`https://open.spotify.com/track/${a.syncId}`))];
     return m.reply(o);
   },
