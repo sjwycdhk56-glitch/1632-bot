@@ -376,9 +376,31 @@ process.on('unhandledRejection', (e) => console.error(e));
 
 http.createServer((_, res) => res.end('1632 aktif')).listen(process.env.PORT || 3000);
 
+function bellek() {
+  const kayit = new Map();
+  return {
+    findOne: async ({ _id }) => kayit.get(_id) || null,
+    insertOne: async (t) => { kayit.set(t._id, t); },
+    updateOne: async ({ _id }, u) => {
+      const t = kayit.get(_id);
+      if (!t) return { matchedCount: 0 };
+      if (u.$push) t.comments.push(u.$push.comments);
+      if (u.$addToSet && !t.likes.includes(u.$addToSet.likes)) t.likes.push(u.$addToSet.likes);
+      if (u.$pull) t.likes = t.likes.filter((x) => x !== u.$pull.likes);
+      return { matchedCount: 1 };
+    },
+  };
+}
+
 (async () => {
-  if (!process.env.DISCORD_TOKEN || !process.env.MONGODB_URI) throw new Error('DISCORD_TOKEN ve MONGODB_URI gerekli.');
-  await mongo.connect();
-  tweets = mongo.db('bot1632').collection('tweets');
-  await client.login(process.env.DISCORD_TOKEN);
+  const token = process.env.DISCORD_TOKEN || process.env.TOKEN;
+  if (!token) throw new Error('DISCORD_TOKEN gerekli.');
+  if (process.env.MONGODB_URI) {
+    await mongo.connect();
+    tweets = mongo.db('bot1632').collection('tweets');
+  } else {
+    console.warn('MONGODB_URI yok: beğeni ve yorumlar yeniden başlatınca silinir.');
+    tweets = bellek();
+  }
+  await client.login(token);
 })().catch((e) => { console.error(e.message); process.exit(1); });
