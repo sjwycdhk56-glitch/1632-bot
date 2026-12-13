@@ -8,6 +8,8 @@
     "@napi-rs/canvas": "^0.1.70",
     "@snazzah/davey": "^0.1.6",
     "dejavu-fonts-ttf": "^2.37.3",
+    "gifenc": "^1.0.3",
+    "sharp": "^0.33.5",
     "discord.js": "^14.21.0",
     "mongodb": "^6.10.0"
   },
