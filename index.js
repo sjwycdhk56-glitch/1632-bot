@@ -118,6 +118,21 @@ async function itirafKarti(metin, uye) {
   return dosya(c, 'itiraf.png');
 }
 
+// Render'da GIF_* tanımlı değilse nekos.best'ten rastgele anime GIF alınır
+const UA = { 'User-Agent': '1632-bot' };
+const KATEGORI = { kiss: 'kiss', hug: 'hug', sex: 'wink' };
+async function gifBul(tur) {
+  if (GIF[tur]) return GIF[tur];
+  if (!KATEGORI[tur]) return null;
+  try {
+    const r = await fetch(`https://nekos.best/api/v2/${KATEGORI[tur]}`, { headers: UA, signal: AbortSignal.timeout(10000) });
+    return (await r.json()).results[0].url;
+  } catch (e) {
+    console.error('GIF hatası:', e.message);
+    return null;
+  }
+}
+
 // Tasarımdaki kart + içinde hareketli GIF
 async function gifKart(url, baslik, metin, uye) {
   const [c, x] = await kart(640, uye.displayName, avatar(uye));
@@ -126,7 +141,7 @@ async function gifKart(url, baslik, metin, uye) {
   yaz(x, metin, 400, 220, 22, '#b9c0d6', false, 660);
   if (!url) return dosya(c, 'kart.png');
   try {
-    const yanit = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    const yanit = await fetch(url, { headers: UA, signal: AbortSignal.timeout(10000) });
     if (!yanit.ok) throw new Error(`GIF indirilemedi (${yanit.status})`);
     const veri = Buffer.from(await yanit.arrayBuffer());
     const bilgi = await sharp(veri, { animated: true }).metadata();
@@ -209,7 +224,7 @@ async function gifKomutu(m, tur, baslik, metin) {
   if (!u) return cevap(m, 'Eksik', 'Birini etiketlemelisin.');
   await m.channel.sendTyping().catch(() => {});
   const yazi = `${m.member.displayName}, ${metin.replace('@', u.displayName)}`;
-  return m.reply({ files: [await gifKart(GIF[tur], baslik, yazi, m.member)] });
+  return m.reply({ files: [await gifKart(await gifBul(tur), baslik, yazi, m.member)] });
 }
 
 async function panel(m, kanal, baslik, metin, butonlar) {
